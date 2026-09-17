@@ -73,23 +73,44 @@ This document provides complete technical specifications for **all 31 API endpoi
 - **Response (200 OK)**: Task object with `timeEntries` array.
 
 ### 2.4 `POST /api/tasks/[id]`
-- **Description**: Performs time log mutations (`addTimeEntry`, `updateTimeEntry`, `deleteTimeEntry`).
-- **Request Body (updateTimeEntry)**:
-  ```json
-  {
-    "action": "updateTimeEntry",
-    "entryId": "uuid-or-id",
-    "entry": {
-      "date": "2026-09-15T00:00:00.000Z",
-      "allocatedHours": 5,
-      "billedHours": 5,
-      "actualHours": 4,
-      "note": "Updated log details",
-      "status": "inprocess"
+- **Description**: Performs granular time log mutations on a task (`addTimeEntry`, `updateTimeEntry`, `deleteTimeEntry`).
+- **Request Body Options**:
+  - **`addTimeEntry`**:
+    ```json
+    {
+      "action": "addTimeEntry",
+      "entry": {
+        "date": "2026-09-15T00:00:00.000Z",
+        "allocatedHours": 4,
+        "billedHours": 4,
+        "actualHours": 3.5,
+        "note": "Work completed"
+      }
     }
-  }
-  ```
-- **Database Side-Effects**: Updates matching row in `time_entries` table and recalculates aggregate `bill` totals (`allocated_hours`, `billed_hours`, `actual_hours`) on the parent `tasks` table.
+    ```
+  - **`updateTimeEntry`**:
+    ```json
+    {
+      "action": "updateTimeEntry",
+      "entryId": "te-uuid-123",
+      "entry": {
+        "date": "2026-09-15T00:00:00.000Z",
+        "allocatedHours": 5,
+        "billedHours": 5,
+        "actualHours": 4,
+        "note": "Updated log details"
+      }
+    }
+    ```
+  - **`deleteTimeEntry`**:
+    ```json
+    {
+      "action": "deleteTimeEntry",
+      "entryId": "te-uuid-123"
+    }
+    ```
+- **Response (200 OK)**: Returns updated task object `{ success: true, task: { ... } }`.
+- **Database Side-Effects**: Inserts, updates, or deletes target row in `time_entries` table and recalculates aggregate billing totals (`allocated_hours`, `billed_hours`, `actual_hours`) on the parent `tasks` table.
 
 ### 2.5 `PATCH /api/tasks/[id]`
 - **Description**: Updates task status, metadata fields, or parent bill metrics.

@@ -251,9 +251,9 @@ export default function UserProjectPage() {
     <>
       <Toast message={toastMessage} />
 
-      <div className="relative max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <div className="relative max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-6 py-4">
         {/* Back navigation & Project Title */}
-        <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-zinc-800 pb-4 gap-3">
+        <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-zinc-800 pb-3 gap-3">
           <div className="flex items-center gap-3">
             <Link 
               href={orgId ? `/${orgId}/${userId}` : '#'}
@@ -263,15 +263,15 @@ export default function UserProjectPage() {
                   alert('No organization associated with this link.');
                 }
               }}
-              className="bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:text-white text-zinc-300 px-3 py-1.5 rounded-lg text-xs font-semibold transition"
+              className="bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:text-white text-zinc-300 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition"
             >
               ← Dashboard
             </Link>
-            <h2 className="text-xl font-black text-white">
+            <h2 className="text-base font-bold text-white">
               Project: <span className="text-orange-400 font-mono">{decodedProjectName}</span>
             </h2>
           </div>
-          <span className="text-xs text-zinc-400">
+          <span className="text-[11px] text-zinc-400">
             Active workspace scoping
           </span>
         </div>

@@ -96,8 +96,8 @@ export default function FilterControls(props) {
   }, [props.uniqueProjects, storeTasks, projectField]);
 
   return (
-    <div className={`${props.isSidebar ? 'flex flex-col gap-4' : 'bg-[#0b0b0b] p-4 rounded-2xl border border-zinc-800/80 mb-6 flex flex-wrap items-center justify-between gap-4'} transition-opacity ${props.loading ? 'opacity-50 pointer-events-none' : 'opacity-100'}`}>
-      <div className={`flex gap-3 ${props.isSidebar ? 'flex-col items-stretch w-full' : 'flex-wrap items-center'}`}>
+    <div className={`${props.isSidebar ? 'flex flex-col gap-3' : 'bg-[#0b0b0b] p-3 rounded-xl border border-zinc-800/80 mb-4 flex flex-wrap items-center justify-between gap-3'} transition-opacity ${props.loading ? 'opacity-50 pointer-events-none' : 'opacity-100'}`}>
+      <div className={`flex gap-2.5 ${props.isSidebar ? 'flex-col items-stretch w-full' : 'flex-wrap items-center'}`}>
         {/* Dynamic Custom Filters */}
         {dynamicFields
           .filter((f) => {

@@ -276,11 +276,11 @@ export default function TaskTable({
                     )}
                     <tr className="hover:bg-zinc-900/40 transition-colors group">
                       {/* Task Details */}
-                      <td className="py-3.5 px-4">
+                      <td className="py-2 px-3">
                         <div className="flex items-center gap-2">
                           <Link
                             href={`/${orgId}/${userId}/${task._originalId || task._id}`}
-                            className="font-bold text-zinc-100 text-sm hover:text-orange-450 transition-colors"
+                            className="font-bold text-zinc-100 text-xs hover:text-orange-450 transition-colors"
                           >
                             {task.name}
                           </Link>
@@ -289,15 +289,15 @@ export default function TaskTable({
                               href={clickupUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-[10px] font-mono font-bold bg-orange-500/10 text-orange-400 hover:bg-orange-500 hover:text-black px-2 py-0.5 rounded border border-orange-500/20 transition flex items-center gap-1 shrink-0"
+                              className="text-[9px] font-mono font-bold bg-orange-500/10 text-orange-400 hover:bg-orange-500 hover:text-black px-1.5 py-0.2 rounded border border-orange-500/20 transition flex items-center gap-1 shrink-0"
                               title={`Open ClickUp: ${clickupLabel}`}
                             >
-                              <ExternalLink className="w-3 h-3" />
+                              <ExternalLink className="w-2.5 h-2.5" />
                               <span>{clickupLabel}</span>
                             </a>
                           )}
                         </div>
-                        <div className="text-[11px] text-zinc-500 font-mono mt-0.5 flex items-center gap-2">
+                        <div className="text-[10px] text-zinc-500 font-mono mt-0.5 flex items-center gap-2">
                           <span>
                             Nick:{" "}
                             <strong className="text-zinc-300">
@@ -305,7 +305,7 @@ export default function TaskTable({
                             </strong>
                           </span>
                           {task.user && (
-                            <span className="text-[10px] bg-zinc-900 px-1.5 py-0.5 rounded text-zinc-400">
+                            <span className="text-[9px] bg-zinc-900 px-1 py-0.2 rounded text-zinc-400">
                               by {task.user}
                             </span>
                           )}
@@ -313,34 +313,34 @@ export default function TaskTable({
                       </td>
 
                       {/* Project Name (Clickable link) + Project Text Copy Button */}
-                      <td className="py-3.5 px-3">
-                        <div className="flex items-center gap-2">
+                      <td className="py-2 px-2.5">
+                        <div className="flex items-center gap-1.5">
                           <Link
                             href={`/${orgId}/${userId}/project/${encodeURIComponent(task.project)}`}
-                            className="font-semibold text-zinc-200 bg-black hover:bg-zinc-900 hover:text-white px-2.5 py-1 rounded-lg border border-zinc-800/80 transition-colors inline-flex items-center gap-1.5"
+                            className="text-xs font-semibold text-zinc-200 bg-black hover:bg-zinc-900 hover:text-white px-2 py-0.5 rounded-md border border-zinc-800/80 transition-colors inline-flex items-center gap-1"
                             title={`View workspace tasks for project "${task.project}"`}
                           >
-                            <Folder className="w-3.5 h-3.5 text-zinc-400" />
+                            <Folder className="w-3 h-3 text-zinc-400" />
                             <span>{task.project}</span>
                           </Link>
                           <button
                             onClick={() => handleCopyTaskDetails(task)}
                             title={`Copy details for task "${task.name}" as text`}
-                            className="opacity-0 group-hover:opacity-100 text-[10px] bg-zinc-900 hover:bg-orange-600 text-zinc-300 hover:text-white p-1 px-1.5 rounded transition inline-flex items-center gap-1"
+                            className="opacity-0 group-hover:opacity-100 text-[9px] bg-zinc-900 hover:bg-orange-600 text-zinc-300 hover:text-white p-0.5 px-1 rounded transition inline-flex items-center gap-1"
                           >
-                            <Copy className="w-3 h-3" />
+                            <Copy className="w-2.5 h-2.5" />
                             <span>Copy</span>
                           </button>
                         </div>
                       </td>
 
-                      <td className="py-3.5 px-3">
+                      <td className="py-2 px-2.5">
                         <select
                           value={task.status}
                           onChange={(e) =>
                             handleQuickStatusChange(task._id, e.target.value)
                           }
-                          className={`text-xs font-semibold px-2.5 py-1 rounded-lg border focus:outline-none cursor-pointer ${statusColor} bg-black`}
+                          className={`text-xs font-semibold px-2 py-0.5 rounded-md border focus:outline-none cursor-pointer ${statusColor} bg-black`}
                         >
                           {activeStatuses.map((s) => (
                             <option
@@ -355,8 +355,8 @@ export default function TaskTable({
                       </td>
 
                       {/* Hours breakdown */}
-                      <td className="py-3.5 px-3 text-center font-mono">
-                        <div className="flex items-center justify-center gap-1.5 text-[11px]">
+                      <td className="py-2 px-2.5 text-center font-mono">
+                        <div className="flex items-center justify-center gap-1 text-[10px]">
                           <span
                             className="text-orange-400 font-bold"
                             title="Allocated Hours"
@@ -394,10 +394,10 @@ export default function TaskTable({
                         return (
                           <td
                             key={col.name}
-                            className="py-3.5 px-3 text-center"
+                            className="py-2 px-2.5 text-center"
                           >
                             <span
-                              className={`inline-block px-2.5 py-0.5 rounded-md font-bold text-[10px] ${
+                              className={`inline-block px-2 py-0.5 rounded-md font-semibold text-[9px] ${
                                 col.name === "source"
                                   ? val === "fluent"
                                     ? "bg-amber-500/10 text-amber-300 border border-amber-500/20"
@@ -416,19 +416,19 @@ export default function TaskTable({
                       })}
 
                       {/* Action buttons */}
-                      <td className="py-3.5 px-4 text-right">
-                        <div className="flex items-center justify-end gap-2">
+                      <td className="py-2 px-3 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
                           <button
                             onClick={() => openEditModal(task)}
-                            className="bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white p-1.5 rounded-lg border border-zinc-800 transition flex items-center justify-center"
+                            className="bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white p-1 rounded-md border border-zinc-800 transition flex items-center justify-center"
                             title="Edit task"
                           >
-                            <Edit2 className="w-3.5 h-3.5" />
+                            <Edit2 className="w-3 h-3" />
                           </button>
                           <button
                             onClick={() => handleDelete(task._id)}
                             disabled={deletingId === task._id}
-                            className={`bg-zinc-900 p-1.5 rounded-lg border border-zinc-800 transition flex items-center justify-center ${deletingId === task._id ? 'opacity-50 cursor-not-allowed text-zinc-500' : 'hover:bg-rose-955/40 text-zinc-400 hover:text-rose-350'}`}
+                            className="bg-zinc-900 hover:bg-red-500/20 text-zinc-300 hover:text-red-400 p-1 rounded-md border border-zinc-800 transition flex items-center justify-center disabled:opacity-50"
                             title="Delete task"
                           >
                             {deletingId === task._id ? <Loader className="w-3.5 h-3.5" /> : <Trash2 className="w-3.5 h-3.5" />}

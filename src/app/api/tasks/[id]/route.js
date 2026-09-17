@@ -44,6 +44,7 @@ export async function POST(request, { params }) {
         body.entryId,
         user.userId
       );
+      return NextResponse.json(result);
     } else if (body.action === 'updateTimeEntry') {
       const result = await taskService.updateTimeEntry(
         id,

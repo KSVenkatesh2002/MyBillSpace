@@ -74,31 +74,31 @@ export default function TeamManager({ isAdmin }) {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* User list */}
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           <span className="text-[10px] font-bold text-orange-400 uppercase tracking-wider block">
             Organization Members
           </span>
           {loadingUsers ? (
-            <div className="text-center py-6 text-zinc-555 text-xs">
-              <RefreshCw className="w-5 h-5 animate-spin mx-auto text-orange-500 mb-2" />
+            <div className="text-center py-6 text-zinc-500 text-xs">
+              <RefreshCw className="w-4 h-4 animate-spin mx-auto text-orange-500 mb-2" />
               <span>Loading team members...</span>
             </div>
           ) : orgUsers.length === 0 ? (
-            <div className="text-center py-6 text-zinc-555 text-xs">
+            <div className="text-center py-6 text-zinc-500 text-xs">
               No users registered in this organization yet.
             </div>
           ) : (
-            <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+            <div className="space-y-1.5 max-h-80 overflow-y-auto pr-1">
               {orgUsers.map((u) => (
                 <div
                   key={u.id}
-                  className="p-3 bg-black border border-zinc-800 rounded-xl flex justify-between items-center"
+                  className="p-2.5 bg-black border border-zinc-800 rounded-lg flex justify-between items-center"
                 >
                   <div>
                     <p className="text-xs font-bold text-white">{u.name}</p>
-                    <p className="text-[10.5px] text-orange-400 font-mono">
+                    <p className="text-[10px] text-orange-400 font-mono">
                       {u.email}
                     </p>
                   </div>
@@ -117,26 +117,26 @@ export default function TeamManager({ isAdmin }) {
           )}
         </div>
 
-        {/* Create User Form */}
-        <div className="space-y-3">
+        {/* Add user form */}
+        <div className="space-y-2.5">
           <span className="text-[10px] font-bold text-orange-400 uppercase tracking-wider block">
-            Create New User
+            Add New Member
           </span>
 
           {userFormSuccess && (
-            <div className="p-3 bg-emerald-955/20 border border-emerald-900/30 rounded-xl text-emerald-350 text-xs">
+            <div className="p-2.5 bg-emerald-950/20 border border-emerald-900/30 rounded-lg text-emerald-400 text-xs">
               {userFormSuccess}
             </div>
           )}
           {userFormError && (
-            <div className="p-3 bg-rose-955/20 border border-rose-900/30 rounded-xl text-rose-350 text-xs">
+            <div className="p-2.5 bg-rose-950/20 border border-rose-900/30 rounded-lg text-rose-400 text-xs">
               {userFormError}
             </div>
           )}
 
-          <form onSubmit={handleCreateOrgUser} className="space-y-3">
+          <form onSubmit={handleCreateOrgUser} className="space-y-2.5">
             <div>
-              <label className="block text-[11px] font-semibold text-zinc-405 mb-1">
+              <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1">
                 Full Name
               </label>
               <input
@@ -146,13 +146,13 @@ export default function TeamManager({ isAdmin }) {
                 onChange={(e) =>
                   setNewUserForm({ ...newUserForm, name: e.target.value })
                 }
-                className="w-full bg-black border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-700 focus:outline-none focus:border-orange-500"
+                className="w-full bg-black border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-zinc-700 focus:outline-none focus:border-orange-500"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-zinc-405 mb-1">
+              <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1">
                 Email
               </label>
               <input
@@ -162,13 +162,13 @@ export default function TeamManager({ isAdmin }) {
                 onChange={(e) =>
                   setNewUserForm({ ...newUserForm, email: e.target.value })
                 }
-                className="w-full bg-black border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-700 focus:outline-none focus:border-orange-500"
+                className="w-full bg-black border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-zinc-700 focus:outline-none focus:border-orange-500"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-zinc-405 mb-1">
+              <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1">
                 Password
               </label>
               <input
@@ -178,13 +178,13 @@ export default function TeamManager({ isAdmin }) {
                 onChange={(e) =>
                   setNewUserForm({ ...newUserForm, password: e.target.value })
                 }
-                className="w-full bg-black border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-700 focus:outline-none focus:border-orange-500"
+                className="w-full bg-black border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-zinc-700 focus:outline-none focus:border-orange-500"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-zinc-405 mb-1">
+              <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1">
                 Role
               </label>
               <div className="relative">
@@ -193,10 +193,10 @@ export default function TeamManager({ isAdmin }) {
                   onChange={(e) =>
                     setNewUserForm({ ...newUserForm, role: e.target.value })
                   }
-                  className="w-full bg-black border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-orange-500 appearance-none cursor-pointer"
+                  className="w-full bg-black border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-orange-500 appearance-none cursor-pointer"
                 >
-                  <option value="user">User / Employee</option>
-                  <option value="admin">Admin</option>
+                  <option value="user">User (Standard Member)</option>
+                  <option value="admin">Admin (Organization Lead)</option>
                 </select>
               </div>
             </div>
@@ -204,9 +204,16 @@ export default function TeamManager({ isAdmin }) {
             <button
               type="submit"
               disabled={creatingUser}
-              className="w-full bg-orange-600 hover:bg-orange-500 text-white font-bold text-xs py-2.5 rounded-xl transition shadow-lg shadow-orange-600/20 disabled:opacity-50"
+              className="w-full bg-orange-600 hover:bg-orange-500 text-white font-bold text-xs py-2 rounded-lg transition shadow-md shadow-orange-600/20 disabled:opacity-50 flex items-center justify-center gap-1.5 mt-2"
             >
-              {creatingUser ? "Creating User..." : "Create User Account"}
+              {creatingUser ? (
+                <>
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  Creating...
+                </>
+              ) : (
+                "Create Member"
+              )}
             </button>
           </form>
         </div>

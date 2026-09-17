@@ -109,7 +109,7 @@ export const authService = {
       email: email,
       password: hashedPassword,
       role: 'admin',
-      organization: createdOrg._id,
+      organization: createdOrg.id || createdOrg._id,
       createdAt: new Date()
     };
 
@@ -128,7 +128,7 @@ export const authService = {
         email: createdUser.email,
         name: createdUser.name,
         role: createdUser.role,
-        orgId: createdOrg._id.toString()
+        orgId: (createdOrg.id || createdOrg._id).toString()
       }
     };
   }

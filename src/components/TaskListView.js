@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Play, Check, ChevronDown, ChevronRight, Plus, MoreHorizontal, LayoutGrid, List as ListIcon, Filter, Calendar as CalendarIcon, CheckCircle, Clock, Folder, Edit2, Trash2, ChevronLeft, Copy } from 'lucide-react';
 import TaskCards from './TaskCards';
+import { parseLocalDate } from '../lib/utils/weekDate';
+import { getStatusColor } from '@/lib/utils/statusColors';
 
 export default function TaskListView({ 
   tasks, openEditModal, openTimeModal, statusColors, 
@@ -76,10 +78,10 @@ export default function TaskListView({
   };
   const dateRangeText = useMemo(() => {
     if (!currentWeekStart) return 'Task Directory';
-    const start = new Date(currentWeekStart);
+    const start = parseLocalDate(currentWeekStart) || new Date(currentWeekStart);
     const end = new Date(start);
     end.setDate(end.getDate() + 6);
-    const formatStr = (d) => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    const formatStr = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     return `Week of ${formatStr(start)} - ${formatStr(end)}`;
   }, [currentWeekStart]);
 
@@ -109,33 +111,33 @@ export default function TaskListView({
   }, [currentWeekStart]);
 
   return (
-    <div className="bg-[#0a0a0a] rounded-2xl border border-zinc-800/80 overflow-hidden shadow-2xl">
+    <div className="bg-[#0a0a0a] rounded-xl border border-zinc-800/80 overflow-hidden shadow-xl">
       {/* Header Bar */}
-      <div className="flex items-center justify-between p-4 bg-[#111115] border-b border-zinc-800">
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between px-3.5 py-2.5 bg-[#111115] border-b border-zinc-800 gap-3 flex-wrap">
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5">
             <button 
               onClick={onPrevWeek}
               title="Previous Week"
               aria-label="Previous Week"
-              className="p-1.5 border border-zinc-700 rounded-md hover:bg-zinc-800 transition"
+              className="p-1 border border-zinc-700 rounded-md hover:bg-zinc-800 transition"
             >
-              <ChevronLeft className="w-4 h-4 text-zinc-400" />
+              <ChevronLeft className="w-3.5 h-3.5 text-zinc-400" />
             </button>
             <button 
               onClick={onNextWeek}
               title="Next Week"
               aria-label="Next Week"
-              className="p-1.5 border border-zinc-700 rounded-md hover:bg-zinc-800 transition"
+              className="p-1 border border-zinc-700 rounded-md hover:bg-zinc-800 transition"
             >
-              <ChevronRight className="w-4 h-4 text-zinc-400" />
+              <ChevronRight className="w-3.5 h-3.5 text-zinc-400" />
             </button>
           </div>
           <div className="flex flex-col">
-            <div className="flex items-center gap-2 text-zinc-200 font-bold text-sm tracking-wide">
-              <CalendarIcon className="w-4 h-4 text-zinc-400" />
+            <div className="flex items-center gap-1.5 text-zinc-200 font-bold text-xs tracking-wide">
+              <CalendarIcon className="w-3.5 h-3.5 text-zinc-400" />
               <span className="hidden sm:inline">{dateRangeText}</span>
-              <span className={`text-[10px] uppercase font-extrabold px-2 py-0.5 rounded border ml-2 ${
+              <span className={`text-[9px] uppercase font-extrabold px-1.5 py-0.5 rounded border ml-1 ${
                 weekBadge === 'Current Week' ? 'bg-orange-500/10 text-orange-400 border-orange-500/20' :
                 weekBadge === 'Previous Week' ? 'bg-zinc-800/80 text-zinc-300 border-zinc-700' :
                 'bg-blue-500/10 text-blue-400 border-blue-500/20'
@@ -143,29 +145,29 @@ export default function TaskListView({
                 {weekBadge}
               </span>
             </div>
-            <span className="text-[10px] text-zinc-400 font-medium ml-6">Total Billed: {weekTotals.toFixed(2)}h</span>
+            <span className="text-[10px] text-zinc-400 font-medium ml-5">Total Billed: {weekTotals.toFixed(2)}h</span>
           </div>
         </div>
         
         <div className="flex items-center border border-zinc-700 rounded-lg overflow-hidden">
           <button 
             onClick={() => setViewMode('list')} 
-            className={`flex items-center gap-2 px-4 py-2 text-xs font-bold transition ${viewMode === 'list' ? 'bg-orange-600 text-white' : 'bg-transparent text-zinc-400 hover:bg-zinc-800'}`}
+            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold transition ${viewMode === 'list' ? 'bg-orange-600 text-white' : 'bg-transparent text-zinc-400 hover:bg-zinc-800'}`}
           >
-            <ListIcon className="w-4 h-4" /> List View
+            <ListIcon className="w-3.5 h-3.5" /> List
           </button>
           <button 
             onClick={() => setViewMode('cards')} 
-            className={`flex items-center gap-2 px-4 py-2 text-xs font-bold transition border-l border-zinc-700 ${viewMode === 'cards' ? 'bg-orange-600 text-white' : 'bg-transparent text-zinc-400 hover:bg-zinc-800'}`}
+            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold transition border-l border-zinc-700 ${viewMode === 'cards' ? 'bg-orange-600 text-white' : 'bg-transparent text-zinc-400 hover:bg-zinc-800'}`}
           >
-            <LayoutGrid className="w-4 h-4" /> Card View
+            <LayoutGrid className="w-3.5 h-3.5" /> Cards
           </button>
         </div>
       </div>
 
       {/* List Body */}
       {viewMode === 'cards' ? (
-        <div className="p-4">
+        <div className="p-3">
           <TaskCards
             loading={loading}
             tasks={tasks}
@@ -191,22 +193,22 @@ export default function TaskListView({
               <div key={dateStr} className="group/day">
                 {/* Date Header Row */}
                 <div 
-                  className="px-6 py-3 bg-[#111115] hover:bg-zinc-900/80 transition cursor-pointer flex items-center justify-between"
+                  className="px-3.5 py-2 bg-[#111115] hover:bg-zinc-900/80 transition cursor-pointer flex items-center justify-between"
                   onClick={() => toggleDateCollapse(dateStr)}
                 >
-                  <div className="flex items-center gap-4">
-                    <CalendarIcon className="w-5 h-5 text-orange-500" />
+                  <div className="flex items-center gap-2.5">
+                    <CalendarIcon className="w-4 h-4 text-orange-500" />
                     <div className="flex flex-col leading-tight">
-                      <span className="text-orange-500 font-bold text-xs">{dayText}</span>
-                      <span className="text-white font-bold text-xs">{dateNum}</span>
+                      <span className="text-orange-500 font-bold text-[10px]">{dayText}</span>
+                      <span className="text-white font-bold text-[11px]">{dateNum}</span>
                     </div>
                   </div>
-                  <div className="hidden md:flex items-center gap-4 text-[11px] font-mono font-medium text-zinc-400">
-                    <span>Allocated: {group.allocated.toFixed(2)}h</span>
-                    <span>Billable: {group.billable.toFixed(2)}h</span>
-                    <span>Actual: {group.actual.toFixed(2)}h</span>
+                  <div className="hidden md:flex items-center gap-3 text-[10px] font-mono font-medium text-zinc-400">
+                    <span>Alloc: {group.allocated.toFixed(2)}h</span>
+                    <span>Bill: {group.billable.toFixed(2)}h</span>
+                    <span>Act: {group.actual.toFixed(2)}h</span>
                   </div>
-                  <div className={`text-[11px] font-bold ${variance < 0 ? 'text-red-500' : 'text-zinc-500'}`} title={variance < 0 ? "Actual hours spent exceeds the allocated hours" : "Actual hours are within the allocated budget"}>
+                  <div className={`text-[10px] font-bold ${variance < 0 ? 'text-red-500' : 'text-zinc-500'}`} title={variance < 0 ? "Actual hours spent exceeds the allocated hours" : "Actual hours are within the allocated budget"}>
                     {variance < 0 ? `Over by ${Math.abs(variance).toFixed(2)}h` : 'On track'}
                   </div>
                 </div>
@@ -215,74 +217,81 @@ export default function TaskListView({
                 {!isCollapsed && (
                   <div className="bg-[#0a0a0a]">
                     {group.tasks.map(task => {
-                      const colorClass = statusColors?.[task.status] || 'bg-zinc-500';
-                      const textColorClass = colorClass.replace('bg-', 'text-').replace('500', '400');
-                      const bgFadedClass = colorClass.replace('bg-', 'bg-').replace('500', '500/10');
+                      const colorInfo = getStatusColor(task.status, statusColors);
 
                       return (
-                      <div key={task._id} className="flex flex-wrap md:flex-nowrap items-center justify-between px-6 py-4 border-b border-zinc-800/50 hover:bg-zinc-900/40 transition gap-4">
+                      <div key={task._id} className="flex flex-wrap md:flex-nowrap items-center justify-between px-3.5 py-2 border-b border-zinc-800/50 hover:bg-zinc-900/40 transition gap-2.5">
                         {/* Checkbox / Name */}
-                        <div className="flex items-start gap-4 w-full md:w-1/3 min-w-0">
+                        <div className="flex items-start gap-2.5 w-full md:w-1/3 min-w-0">
                           {task.status === 'completed' || task.status === 'done' ? (
-                            <CheckCircle className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
+                            <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
                           ) : (
-                            <Clock className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
+                            <Clock className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
                           )}
                           <div className="flex flex-col min-w-0">
-                            <Link href={`/${orgId}/${userId}/${task._originalId || task._id}`} className="text-white text-sm font-bold truncate leading-tight cursor-pointer hover:text-orange-400 hover:underline transition">
+                            <Link href={`/${orgId}/${userId}/${task._originalId || task._id}`} className="text-white text-xs font-semibold truncate leading-tight cursor-pointer hover:text-orange-400 hover:underline transition">
                               {task.name}
                             </Link>
-                            <div className="flex items-center gap-2 mt-1 flex-wrap">
-                              <span className="text-zinc-500 text-[10px]">Nick: <span className="text-white font-bold">N/A</span></span>
-                              <span className="text-zinc-500 text-[10px] bg-zinc-900 px-2 py-0.5 rounded-full border border-zinc-800">by {task.user || 'Unknown'}</span>
+                            <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                              <span className="text-zinc-500 text-[9px]">Nick: <span className="text-white font-semibold">N/A</span></span>
+                              <span className="text-zinc-500 text-[9px] bg-zinc-900 px-1.5 py-0.2 rounded-full border border-zinc-800">by {task.user || 'Unknown'}</span>
                             </div>
                           </div>
                         </div>
                         
                         {/* Project / Folder */}
-                        <div className="flex items-center gap-2 w-full md:w-1/5 text-zinc-300 text-xs font-medium">
-                          <Folder className="w-4 h-4 text-zinc-500 shrink-0" />
+                        <div className="flex items-center gap-1.5 w-full md:w-1/5 text-zinc-300 text-xs">
+                          <Folder className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
                           <span className="truncate">{task.project || 'No Project'}</span>
                         </div>
 
                         {/* Status Pill */}
                         <div className="w-full md:w-1/6">
-                          <span className={`px-2 py-1 text-[9px] font-bold uppercase rounded border border-zinc-800/80 inline-block ${textColorClass} ${bgFadedClass}`}>
-                            {task.status}
+                          <span className={`px-2 py-0.5 text-[9px] font-bold uppercase rounded border inline-flex items-center gap-1 ${colorInfo.bg} ${colorInfo.text} ${colorInfo.border}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${colorInfo.dot}`} />
+                            <span className="truncate">{task.status}</span>
                           </span>
                         </div>
 
                         {/* Hours */}
                         <div className="flex flex-col items-start md:items-center w-full md:w-1/6">
-                          <div className="text-xs font-mono font-bold text-zinc-300">
-                            {task.bill?.allocatedHours || 0}h / <span className="text-amber-500">{task.bill?.billedHours || 0}h</span> / {task.bill?.actualHours || 0}h
+                          <div className="text-[11px] font-mono font-medium text-zinc-300">
+                            {task.bill?.allocatedHours || 0}h / <span className="text-amber-500 font-semibold">{task.bill?.billedHours || 0}h</span> / {task.bill?.actualHours || 0}h
                           </div>
                         </div>
 
                         {/* Actions */}
-                        <div className="flex items-center gap-2 w-full md:w-auto justify-end shrink-0">
+                        <div className="flex items-center gap-1.5 w-full md:w-auto justify-end shrink-0">
                           {task.source && (
-                            <span className="px-2 py-1 text-[9px] font-bold text-zinc-400 bg-zinc-900 border border-zinc-800 rounded">{task.source}</span>
+                            <span className="px-1.5 py-0.5 text-[9px] font-semibold text-zinc-400 bg-zinc-900 border border-zinc-800 rounded">{task.source}</span>
                           )}
                           {task.type && (
-                            <span className="px-2 py-1 text-[9px] font-bold text-zinc-400 bg-zinc-900 border border-zinc-800 rounded">{task.type}</span>
+                            <span className="px-1.5 py-0.5 text-[9px] font-semibold text-zinc-400 bg-zinc-900 border border-zinc-800 rounded">{task.type}</span>
                           )}
                           <button 
                             onClick={() => handleCopyTaskDetails(task)} 
                             title="Copy details as text"
-                            className="p-1.5 text-zinc-500 hover:text-orange-400 rounded border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 transition flex items-center gap-1"
+                            className="p-1 text-zinc-500 hover:text-orange-400 rounded border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 transition flex items-center gap-1"
                           >
                             {copiedId === task._id ? (
-                              <Check className="w-3.5 h-3.5 text-emerald-400" />
+                              <Check className="w-3 h-3 text-emerald-400" />
                             ) : (
-                              <Copy className="w-3.5 h-3.5" />
+                              <Copy className="w-3 h-3" />
                             )}
                           </button>
-                          <button onClick={() => openEditModal(task)} className="p-1.5 text-zinc-500 hover:text-white rounded border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 transition">
-                            <Edit2 className="w-3.5 h-3.5" />
+                          <button 
+                            onClick={() => openEditModal(task)} 
+                            title="Edit task log"
+                            className="p-1 text-zinc-500 hover:text-white rounded border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 transition"
+                          >
+                            <Edit2 className="w-3 h-3" />
                           </button>
-                          <button onClick={() => deleteTask && deleteTask(task._id)} className="p-1.5 text-zinc-500 hover:text-red-400 rounded border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 transition">
-                            <Trash2 className="w-3.5 h-3.5" />
+                          <button 
+                            onClick={() => deleteTask(task._id)} 
+                            title="Delete task log"
+                            className="p-1 text-zinc-500 hover:text-red-400 rounded border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 transition"
+                          >
+                            <Trash2 className="w-3 h-3" />
                           </button>
                         </div>
                       </div>
