@@ -52,8 +52,14 @@ export default function BillsTab() {
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       {/* Ledger Listing */}
       <div className="lg:col-span-2 bg-zinc-950 border border-zinc-800/80 rounded-2xl overflow-hidden shadow-2xl">
-        <div className="p-4 border-b border-zinc-800 bg-zinc-900/20">
-          <h3 className="text-sm font-bold text-white">Client Bill Invoices Ledger</h3>
+        <div className="p-4 border-b border-zinc-800 bg-zinc-900/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold text-white">Client Bill Invoices Ledger</h3>
+            <p className="text-[11px] text-zinc-400 mt-0.5">Historical invoice ledger module preserved for backwards compatibility</p>
+          </div>
+          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400 w-fit">
+            Legacy Module
+          </span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">

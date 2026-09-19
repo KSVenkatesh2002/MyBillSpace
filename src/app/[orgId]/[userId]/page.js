@@ -136,8 +136,17 @@ export default function UserDashboard() {
     try {
       const user = await dispatch(checkAuth()).unwrap();
       if (user) {
+        if (user.role === 'superAdmin') {
+          router.push('/superadmin');
+          return;
+        }
+        if (user.role === 'admin') {
+          router.push(`/${user.orgId || orgId}/${user.id || userId}/analytics`);
+          return;
+        }
+
         if (user.id !== userId || user.orgId !== orgId) {
-          if (user.role !== 'superAdmin' && !user.orgId) {
+          if (!user.orgId) {
             alert('Your account is not linked to any organization. Please contact an administrator.');
             return;
           }

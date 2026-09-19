@@ -325,7 +325,7 @@ export default function ProfilePage() {
         <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-zinc-800/80">
           <div className="flex items-center gap-3">
             <Link
-              href={currentUser ? (currentUser.orgId ? `/${currentUser.orgId}/${currentUser.userId || currentUser.id}` : '#') : "/"}
+              href={currentUser ? (currentUser.role === 'admin' ? `/${currentUser.orgId}/${currentUser.userId || currentUser.id}/analytics` : (currentUser.orgId ? `/${currentUser.orgId}/${currentUser.userId || currentUser.id}` : '#')) : "/"}
               onClick={(e) => {
                 if (currentUser && currentUser.role !== 'superAdmin' && !currentUser.orgId) {
                   e.preventDefault();
@@ -333,7 +333,7 @@ export default function ProfilePage() {
                 }
               }}
               className="h-8 w-8 bg-zinc-900 hover:bg-zinc-800 rounded-lg border border-zinc-800 flex items-center justify-center transition-colors"
-              title="Return to main dashboard"
+              title="Return to primary view"
             >
               <ArrowLeft className="w-4 h-4 text-zinc-400" />
             </Link>

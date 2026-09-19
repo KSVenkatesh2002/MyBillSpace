@@ -66,7 +66,8 @@ export const pgAdapter = {
       name: u.name,
       email: u.email,
       role: u.role_code,
-      organization: u.org_slug || u.organization_id
+      organization: u.org_slug || u.organization_id,
+      createdAt: u.created_at
     }));
   },
 

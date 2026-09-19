@@ -13,7 +13,9 @@ import {
   FileText,
   Menu,
   X,
-  Code2
+  Code2,
+  BarChart3,
+  ShieldCheck
 } from 'lucide-react';
 import { logout } from '@/lib/store/authSlice';
 import { CONFIG } from '@/lib/config';
@@ -27,6 +29,10 @@ export default function Sidebar() {
   const { currentUser } = useSelector((state) => state.auth);
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  const userRole = currentUser?.role || 'user';
+  const isSuperAdmin = userRole === 'superAdmin';
+  const isOrgAdmin = userRole === 'admin';
+
   const activeOrgId = params?.orgId || currentUser?.orgId || 'Org';
   const activeUserId = params?.userId || currentUser?.userId || currentUser?.id;
   const basePath = (activeOrgId && activeUserId) ? `/${activeOrgId}/${activeUserId}` : '';
@@ -36,12 +42,27 @@ export default function Sidebar() {
     router.push('/');
   };
 
-  const navItems = [
-    { label: 'Dashboard', href: basePath || '/', icon: <LayoutDashboard className="w-4 h-4" /> },
-    { label: 'Projects', href: `${basePath}/projects`, icon: <FolderKanban className="w-4 h-4" /> },
-    { label: 'Reports', href: `${basePath}/reports`, icon: <FileText className="w-4 h-4" /> },
-    { label: 'Settings', href: `${basePath}/profile`, icon: <Settings className="w-4 h-4" /> }
-  ];
+  // Role-Based Navigation Items
+  let navItems = [];
+  if (isSuperAdmin) {
+    navItems = [
+      { label: 'Super Admin', href: '/superadmin', icon: <ShieldCheck className="w-4 h-4" /> }
+    ];
+  } else if (isOrgAdmin) {
+    navItems = [
+      { label: 'Analytics', href: `${basePath}/analytics`, icon: <BarChart3 className="w-4 h-4" /> },
+      { label: 'Settings & Org', href: `${basePath}/profile`, icon: <Settings className="w-4 h-4" /> }
+    ];
+  } else {
+    // Normal User
+    navItems = [
+      { label: 'Dashboard', href: basePath || '/', icon: <LayoutDashboard className="w-4 h-4" /> },
+      { label: 'Projects', href: `${basePath}/projects`, icon: <FolderKanban className="w-4 h-4" /> },
+      { label: 'Analytics', href: `${basePath}/analytics`, icon: <BarChart3 className="w-4 h-4" /> },
+      { label: 'Reports', href: `${basePath}/reports`, icon: <FileText className="w-4 h-4" /> },
+      { label: 'Settings', href: `${basePath}/profile`, icon: <Settings className="w-4 h-4" /> }
+    ];
+  }
 
   return (
     <>
@@ -112,8 +133,8 @@ export default function Sidebar() {
             );
           })}
 
-          {/* Global Filters */}
-          {pathname === basePath && (
+          {/* Global Filters (Normal Users only) */}
+          {!isOrgAdmin && !isSuperAdmin && pathname === basePath && (
             <div className="mt-5 pt-3 border-t border-zinc-800/80">
               <h3 className="text-[9px] font-bold text-zinc-500 uppercase tracking-widest mb-2 px-2">Filters</h3>
               <div className="px-0.5">
@@ -142,7 +163,19 @@ export default function Sidebar() {
               className="w-7 h-7 rounded-full object-cover border border-zinc-700 shrink-0"
             />
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-bold text-white truncate">{currentUser?.name || 'User'}</p>
+              <div className="flex items-center gap-1.5">
+                <p className="text-xs font-bold text-white truncate">{currentUser?.name || 'User'}</p>
+                {isOrgAdmin && (
+                  <span className="text-[8px] font-bold px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-400 border border-orange-500/20 shrink-0">
+                    Admin
+                  </span>
+                )}
+                {isSuperAdmin && (
+                  <span className="text-[8px] font-bold px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-400 border border-purple-500/20 shrink-0">
+                    Super
+                  </span>
+                )}
+              </div>
               <p className="text-[9px] text-zinc-500 truncate">{currentUser?.email || activeUserId}</p>
             </div>
           </div>

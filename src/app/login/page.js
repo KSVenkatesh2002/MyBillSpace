@@ -27,8 +27,10 @@ export default function LoginPage() {
         const userId = data.user?.id; // Use UUID for slug
         const role = data.user?.role;
 
-        if (role === 'superAdmin' || (data.user?.email || '').toLowerCase() === 'admin@dialed.in') {
+        if (role === 'superAdmin' || (data.user?.email || '').toLowerCase() === 'admin@dialedin.com' || (data.user?.email || '').toLowerCase() === 'kotavenkatesh2002@gmail.com') {
           router.push('/superadmin');
+        } else if (role === 'admin') {
+          router.push(`/${orgId}/${userId}/analytics`);
         } else {
           router.push(`/${orgId}/${userId}`);
         }

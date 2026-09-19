@@ -34,10 +34,14 @@ export async function GET() {
       }
     });
 
+    // Fetch organizations
+    const organizations = await dbService.getOrganizations();
+
     return NextResponse.json({
       success: true,
       database: isDemo ? 'in-memory-fallback' : 'postgresql',
       stats: {
+        organizationsCount: organizations.length,
         usersCount: users.length,
         tasksCount: tasks.length,
         billsCount: bills.length,
@@ -46,6 +50,7 @@ export async function GET() {
         totalActualHours: dbMetrics.totalActual,
         totalGrossPaidAmount: totalGrossBilledAmount
       },
+      organizations,
       users,
       bills,
       statuses: await dbService.getStatuses()

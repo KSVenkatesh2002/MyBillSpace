@@ -17,6 +17,8 @@ import {
   RefreshCw,
   FolderOpen,
   LogOut,
+  Building2,
+  BarChart3
 } from "lucide-react";
 
 export const AdminContext = createContext(null);
@@ -35,7 +37,7 @@ export default function SuperAdminLayout({ children }) {
   });
 
   const currentUser = authData?.authenticated ? authData.user : null;
-  const isSuperAdmin = currentUser?.role === "superAdmin" || (currentUser?.email || "").toLowerCase() === "admin@dialedin.com";
+  const isSuperAdmin = currentUser?.role === "superAdmin" || (currentUser?.email || "").toLowerCase() === "admin@dialedin.com" || (currentUser?.email || "").toLowerCase() === "kotavenkatesh2002@gmail.com";
 
   // Admin Data Query
   const { data: adminData, isLoading: loadingData, refetch: fetchAdminData } = useQuery({
@@ -60,7 +62,6 @@ export default function SuperAdminLayout({ children }) {
   };
 
   if (loadingAuth || loadingData) {
-    console.log({ loadingAuth, loadingData });
     return (
       <div className="min-h-screen bg-[#020202] text-white flex items-center justify-center">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-orange-500"></div>
@@ -87,12 +88,16 @@ export default function SuperAdminLayout({ children }) {
   }
 
   const stats = adminData?.stats || {
+    organizationsCount: adminData?.organizations?.length || 0,
     usersCount: 0,
     tasksCount: 0,
     billsCount: 0,
     totalAllocatedHours: 0,
+    totalActualHours: 0,
     totalGrossPaidAmount: 0,
   };
+
+  const orgsCount = stats.organizationsCount || (adminData?.organizations?.length || 0);
 
   return (
     <AdminContext.Provider value={{ adminData, currentUser, fetchAdminData }}>
@@ -104,6 +109,7 @@ export default function SuperAdminLayout({ children }) {
               <Link
                 href="/"
                 className="flex items-center justify-center w-10 h-10 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 transition"
+                title="Return to Landing Page"
               >
                 <ArrowLeft className="w-4 h-4 text-zinc-400" />
               </Link>
@@ -115,8 +121,7 @@ export default function SuperAdminLayout({ children }) {
                   </span>
                 </h1>
                 <p className="text-[10px] text-zinc-500 uppercase tracking-widest mt-0.5 font-semibold">
-                  Centralized database management, audit analytics, and mock
-                  seeding control
+                  Global system administration, tenant organizations, analytics, and diagnostics
                 </p>
               </div>
             </div>
@@ -131,7 +136,7 @@ export default function SuperAdminLayout({ children }) {
               </button>
               <button
                 onClick={handleLogout}
-                className="flex items-center gap-2 text-xs font-bold text-rose-450 hover:text-rose-350 bg-rose-950/20 hover:bg-rose-900/30 border border-rose-900/30 px-4 py-2.5 rounded-xl transition"
+                className="flex items-center gap-2 text-xs font-bold text-rose-455 hover:text-rose-350 bg-rose-950/20 hover:bg-rose-900/30 border border-rose-900/30 px-4 py-2.5 rounded-xl transition"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 <span>Sign Out</span>
@@ -142,13 +147,30 @@ export default function SuperAdminLayout({ children }) {
 
         <main className="max-w-7xl mx-auto px-6 py-8 space-y-8">
           {/* Top Analytics Widgets */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-zinc-950 p-5 rounded-2xl border border-zinc-800/80 shadow-xl flex flex-col justify-between">
+              <div className="flex items-start justify-between">
+                <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
+                  Organizations
+                </p>
+                <Building2 className="w-4 h-4 text-orange-400" />
+              </div>
+              <div className="mt-4">
+                <h3 className="text-3xl font-black text-white">
+                  {orgsCount}
+                </h3>
+                <p className="text-xs text-zinc-500 mt-1">
+                  Active tenant workspaces
+                </p>
+              </div>
+            </div>
+
             <div className="bg-zinc-950 p-5 rounded-2xl border border-zinc-800/80 shadow-xl flex flex-col justify-between">
               <div className="flex items-start justify-between">
                 <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
                   User Directory
                 </p>
-                <Users className="w-4 h-4 text-orange-400" />
+                <Users className="w-4 h-4 text-sky-400" />
               </div>
               <div className="mt-4">
                 <h3 className="text-3xl font-black text-white">
@@ -165,7 +187,7 @@ export default function SuperAdminLayout({ children }) {
                 <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
                   Work Task Archive
                 </p>
-                <FolderOpen className="w-4 h-4 text-cyan-400" />
+                <FolderOpen className="w-4 h-4 text-emerald-400" />
               </div>
               <div className="mt-4">
                 <h3 className="text-3xl font-black text-white">
@@ -186,32 +208,11 @@ export default function SuperAdminLayout({ children }) {
               </div>
               <div className="mt-4">
                 <h3 className="text-3xl font-black text-white flex items-baseline gap-1">
-                  {stats.totalActualHours.toFixed(2)}{" "}
+                  {(stats.totalActualHours || 0).toFixed(1)}{" "}
                   <span className="text-sm font-medium text-zinc-600">hrs</span>
                 </h3>
                 <p className="text-xs text-zinc-500 mt-1">
-                  Variance: {stats.totalAllocatedHours - stats.totalActualHours}{" "}
-                  hrs
-                </p>
-              </div>
-            </div>
-
-            <div className="bg-zinc-950 p-5 rounded-2xl border border-zinc-800/80 shadow-xl flex flex-col justify-between">
-              <div className="flex items-start justify-between">
-                <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
-                  Gross Paid Invoices
-                </p>
-                <DollarSign className="w-4 h-4 text-emerald-400" />
-              </div>
-              <div className="mt-4">
-                <h3 className="text-3xl font-black text-emerald-500">
-                  $
-                  {stats.totalGrossPaidAmount.toLocaleString("en-US", {
-                    minimumFractionDigits: 2,
-                  })}
-                </h3>
-                <p className="text-xs text-zinc-500 mt-1">
-                  Sum of Paid invoices
+                  Variance: {((stats.totalAllocatedHours || 0) - (stats.totalActualHours || 0)).toFixed(1)} hrs
                 </p>
               </div>
             </div>
@@ -220,50 +221,72 @@ export default function SuperAdminLayout({ children }) {
           {/* Main Content Area */}
           <div className="space-y-6">
             {/* Tab Navigation */}
-            <div className="flex items-center gap-6 border-b border-zinc-800/80 pb-px">
+            <div className="flex items-center gap-2 sm:gap-6 border-b border-zinc-800/80 pb-px overflow-x-auto">
               <Link
                 href="/superadmin"
-                className={`px-4 py-2.5 text-xs font-bold transition flex items-center gap-2 border-b-2 -mb-px ${
+                className={`px-3 sm:px-4 py-2.5 text-xs font-bold transition flex items-center gap-2 border-b-2 -mb-px shrink-0 ${
                   pathname === "/superadmin"
                     ? "border-orange-500 text-white"
                     : "border-transparent text-zinc-450 hover:text-zinc-200"
                 }`}
               >
                 <Activity className="w-4 h-4" />
-                <span>Diagnostics & Config</span>
+                <span>Diagnostics & Health</span>
+              </Link>
+              <Link
+                href="/superadmin/organizations"
+                className={`px-3 sm:px-4 py-2.5 text-xs font-bold transition flex items-center gap-2 border-b-2 -mb-px shrink-0 ${
+                  pathname === "/superadmin/organizations"
+                    ? "border-orange-500 text-white"
+                    : "border-transparent text-zinc-450 hover:text-zinc-200"
+                }`}
+              >
+                <Building2 className="w-4 h-4" />
+                <span>Organizations ({orgsCount})</span>
+              </Link>
+              <Link
+                href="/superadmin/analytics"
+                className={`px-3 sm:px-4 py-2.5 text-xs font-bold transition flex items-center gap-2 border-b-2 -mb-px shrink-0 ${
+                  pathname === "/superadmin/analytics"
+                    ? "border-orange-500 text-white"
+                    : "border-transparent text-zinc-450 hover:text-zinc-200"
+                }`}
+              >
+                <BarChart3 className="w-4 h-4" />
+                <span>System Analytics</span>
               </Link>
               <Link
                 href="/superadmin/users"
-                className={`px-4 py-2.5 text-xs font-bold transition flex items-center gap-2 border-b-2 -mb-px ${
+                className={`px-3 sm:px-4 py-2.5 text-xs font-bold transition flex items-center gap-2 border-b-2 -mb-px shrink-0 ${
                   pathname === "/superadmin/users"
                     ? "border-orange-500 text-white"
                     : "border-transparent text-zinc-450 hover:text-zinc-200"
                 }`}
               >
                 <Users className="w-4 h-4" />
-                <span>User Directory ({stats.usersCount})</span>
-              </Link>
-              <Link
-                href="/superadmin/bills"
-                className={`px-4 py-2.5 text-xs font-bold transition flex items-center gap-2 border-b-2 -mb-px ${
-                  pathname === "/superadmin/bills"
-                    ? "border-orange-500 text-white"
-                    : "border-transparent text-zinc-450 hover:text-zinc-200"
-                }`}
-              >
-                <DollarSign className="w-4 h-4" />
-                <span>Bills Ledger ({stats.billsCount})</span>
+                <span>Users ({stats.usersCount})</span>
               </Link>
               <Link
                 href="/superadmin/statuses"
-                className={`px-4 py-2.5 text-xs font-bold transition flex items-center gap-2 border-b-2 -mb-px ${
+                className={`px-3 sm:px-4 py-2.5 text-xs font-bold transition flex items-center gap-2 border-b-2 -mb-px shrink-0 ${
                   pathname === "/superadmin/statuses"
                     ? "border-orange-500 text-white"
                     : "border-transparent text-zinc-450 hover:text-zinc-200"
                 }`}
               >
                 <Settings className="w-4 h-4" />
-                <span>Manage Statuses</span>
+                <span>Default Statuses</span>
+              </Link>
+              <Link
+                href="/superadmin/bills"
+                className={`px-3 sm:px-4 py-2.5 text-xs font-bold transition flex items-center gap-2 border-b-2 -mb-px shrink-0 ${
+                  pathname === "/superadmin/bills"
+                    ? "border-orange-500 text-white"
+                    : "border-transparent text-zinc-450 hover:text-zinc-200"
+                }`}
+              >
+                <DollarSign className="w-4 h-4" />
+                <span>Bills Ledger</span>
               </Link>
             </div>
 
