@@ -1,6 +1,6 @@
 # Pages & Routes Manual
 
-This document provides an exhaustive, route-by-route reference for all client-side pages and server routes in the Bill Archive Platform.
+This document provides an exhaustive, route-by-route reference for all client-side pages and server routes in the My Bill Space Platform.
 
 ---
 

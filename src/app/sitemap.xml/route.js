@@ -1,22 +1,24 @@
 import { NextResponse } from 'next/server';
+import { CONFIG } from '@/lib/config';
 
 export async function GET() {
-  if (!process.env.NEXT_PUBLIC_SITE_URL) {
-    console.warn('WARNING: NEXT_PUBLIC_SITE_URL is not set for sitemap generation.');
-  }
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL;
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || CONFIG.SITE_URL || 'https://mybillspace.vercel.app';
 
   // Static Public Routes
   const staticRoutes = [
     '',
+    '/about',
+    '/contact',
+    '/terms',
+    '/privacy',
+    '/docs',
     '/login',
     '/register',
     '/sitemap',
-    '/superadmin',
   ].map((route) => ({
     loc: `${baseUrl}${route}`,
     lastmod: new Date().toISOString(),
-    changefreq: 'daily',
+    changefreq: route === '' ? 'daily' : 'weekly',
     priority: route === '' ? '1.0' : '0.8',
   }));
 

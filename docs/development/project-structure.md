@@ -1,7 +1,7 @@
 # Project Structure & Navigation Guide
 
 ```
-BillArchive/
+MyBillSpace/
 ├── docs/                        # Complete System Documentation (Markdown)
 │   ├── api/                     # API specification and endpoints
 │   ├── architecture/            # Architecture overview, stack, and data flow

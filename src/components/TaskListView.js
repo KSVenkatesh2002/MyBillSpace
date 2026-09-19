@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { Play, Check, ChevronDown, ChevronRight, Plus, MoreHorizontal, LayoutGrid, List as ListIcon, Filter, Calendar as CalendarIcon, CheckCircle, Clock, Folder, Edit2, Trash2, ChevronLeft, Copy } from 'lucide-react';
+import { Play, Check, ChevronDown, ChevronRight, Plus, MoreVertical, LayoutGrid, List as ListIcon, Filter, Calendar as CalendarIcon, CheckCircle, Clock, Folder, Edit2, Trash2, ChevronLeft, Copy } from 'lucide-react';
 import TaskCards from './TaskCards';
 import { parseLocalDate } from '../lib/utils/weekDate';
 import { getStatusColor } from '@/lib/utils/statusColors';
@@ -13,6 +13,8 @@ export default function TaskListView({
   currentWeekStart, onPrevWeek, onNextWeek
 }) {
   const [copiedId, setCopiedId] = useState(null);
+  const [openDropdownId, setOpenDropdownId] = useState(null);
+
   const params = useParams();
   const userId = params?.userId || "admin";
   const orgId = params?.orgId;
@@ -220,81 +222,130 @@ export default function TaskListView({
                       const colorInfo = getStatusColor(task.status, statusColors);
 
                       return (
-                      <div key={task._id} className="flex flex-wrap md:flex-nowrap items-center justify-between px-3.5 py-2 border-b border-zinc-800/50 hover:bg-zinc-900/40 transition gap-2.5">
-                        {/* Checkbox / Name */}
-                        <div className="flex items-start gap-2.5 w-full md:w-1/3 min-w-0">
-                          {task.status === 'completed' || task.status === 'done' ? (
-                            <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                          ) : (
-                            <Clock className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-                          )}
-                          <div className="flex flex-col min-w-0">
-                            <Link href={`/${orgId}/${userId}/${task._originalId || task._id}`} className="text-white text-xs font-semibold truncate leading-tight cursor-pointer hover:text-orange-400 hover:underline transition">
-                              {task.name}
-                            </Link>
-                            <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                              <span className="text-zinc-500 text-[9px]">Nick: <span className="text-white font-semibold">N/A</span></span>
-                              <span className="text-zinc-500 text-[9px] bg-zinc-900 px-1.5 py-0.2 rounded-full border border-zinc-800">by {task.user || 'Unknown'}</span>
+                        <div key={task._id} className="flex flex-col md:flex-row items-start md:items-center justify-between px-3.5 py-3 md:py-2 border-b border-zinc-800/50 hover:bg-zinc-900/40 transition gap-3 md:gap-2.5">
+                          {/* Checkbox / Name */}
+                          <div className="flex items-start gap-2.5 w-full md:w-1/3 min-w-0">
+                            {task.status === 'completed' || task.status === 'done' ? (
+                              <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                            ) : (
+                              <Clock className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                            )}
+                            <div className="flex flex-col min-w-0 flex-1">
+                              <Link href={`/${orgId}/${userId}/${task._originalId || task._id}`} className="text-white text-xs font-semibold truncate leading-tight cursor-pointer hover:text-orange-400 hover:underline transition">
+                                {task.name}
+                              </Link>
+                              { task.nickName && <div className="text-zinc-500 text-[9px] mt-0.5">Nick: <span className="text-white font-semibold">{task.nickName || 'N/A'}</span></div>}
+                            </div>
+                          </div>
+                          
+                          <div className="flex flex-wrap md:flex-nowrap items-center gap-y-2 gap-x-4 w-full md:w-2/3 md:justify-end">
+                            {/* Project / Folder */}
+                            <div className="flex items-center gap-1.5 w-auto md:w-1/3 text-zinc-300 text-[10px] md:text-xs">
+                              <Folder className="w-3 h-3 md:w-3.5 md:h-3.5 text-zinc-500 shrink-0" />
+                              <span className="truncate max-w-[130px] md:max-w-none">{task.project || 'No Project'}</span>
+                            </div>
+
+                            {/* Status Pill */}
+                            <div className="w-auto md:w-1/4">
+                              <span className={`px-1.5 py-0.5 md:px-2 md:py-0.5 text-[8px] md:text-[9px] font-bold uppercase rounded border inline-flex items-center gap-1 ${colorInfo.bg} ${colorInfo.text} ${colorInfo.border}`}>
+                                <span className={`w-1 h-1 md:w-1.5 md:h-1.5 rounded-full shrink-0 ${colorInfo.dot}`} />
+                                <span className="truncate">{task.status}</span>
+                              </span>
+                            </div>
+
+                            {/* Hours */}
+                            <div className="flex flex-col items-start md:items-center w-auto md:w-1/4">
+                              <div className="text-[10px] md:text-[11px] font-mono font-medium text-zinc-300">
+                                {task.bill?.allocatedHours || 0}h / <span className="text-amber-500 font-semibold">{task.bill?.billedHours || 0}h</span> / {task.bill?.actualHours || 0}h
+                              </div>
+                            </div>
+
+                            {/* Actions */}
+                            <div className="flex items-center gap-1.5 ml-auto justify-end shrink-0 mt-1 md:mt-0 pt-2 border-t border-zinc-800/50 md:border-0 md:pt-0">
+                              {task.source && (
+                                <span className="px-1.5 py-0.5 text-[9px] font-semibold text-zinc-400 bg-zinc-900 border border-zinc-800 rounded">{task.source}</span>
+                              )}
+                              {task.type && (
+                                <span className="px-1.5 py-0.5 text-[9px] font-semibold text-zinc-400 bg-zinc-900 border border-zinc-800 rounded">{task.type}</span>
+                              )}
+                              <div className="flex-1 md:hidden"></div>
+
+                              {/* Desktop Inline Actions */}
+                              <div className="hidden md:flex items-center gap-1.5">
+                                <button 
+                                  onClick={() => handleCopyTaskDetails(task)} 
+                                  title="Copy details as text"
+                                  className="p-1 text-zinc-500 hover:text-orange-400 rounded border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 transition flex items-center gap-1"
+                                >
+                                  {copiedId === task._id ? (
+                                    <Check className="w-3 h-3 text-emerald-400" />
+                                  ) : (
+                                    <Copy className="w-3 h-3" />
+                                  )}
+                                </button>
+                                <button 
+                                  onClick={() => openEditModal(task)} 
+                                  title="Edit task log"
+                                  className="p-1 text-zinc-500 hover:text-white rounded border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 transition"
+                                >
+                                  <Edit2 className="w-3 h-3" />
+                                </button>
+                                <button 
+                                  onClick={() => deleteTask(task._id)} 
+                                  title="Delete task log"
+                                  className="p-1 text-zinc-500 hover:text-red-400 rounded border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 transition"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </div>
+
+                              {/* Mobile 3-dot Dropdown */}
+                              <div className="relative md:hidden">
+                                <button 
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setOpenDropdownId(openDropdownId === task._id ? null : task._id);
+                                  }}
+                                  className="p-1.5 text-zinc-500 hover:text-white hover:cursor-pointer transition"
+                                >
+                                  <MoreVertical className="w-4 h-4" />
+                                </button>
+
+                                {openDropdownId === task._id && (
+                                  <>
+                                    <div 
+                                      className="fixed inset-0 z-40" 
+                                      onClick={(e) => { e.stopPropagation(); setOpenDropdownId(null); }} 
+                                    />
+                                    <div className="absolute right-0 top-full mt-1 w-32 bg-zinc-900 border border-zinc-800 rounded-lg shadow-xl z-50 py-1 overflow-hidden">
+                                      <button 
+                                        onClick={(e) => { e.stopPropagation(); handleCopyTaskDetails(task); setOpenDropdownId(null); }}
+                                        className="w-full text-left px-3 py-2 text-[11px] text-zinc-300 hover:bg-zinc-800 hover:text-white flex items-center gap-2 transition"
+                                      >
+                                        {copiedId === task._id ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                                        Copy Details
+                                      </button>
+                                      <button 
+                                        onClick={(e) => { e.stopPropagation(); openEditModal(task); setOpenDropdownId(null); }}
+                                        className="w-full text-left px-3 py-2 text-[11px] text-zinc-300 hover:bg-zinc-800 hover:text-white flex items-center gap-2 transition"
+                                      >
+                                        <Edit2 className="w-3.5 h-3.5" />
+                                        Edit
+                                      </button>
+                                      <button 
+                                        onClick={(e) => { e.stopPropagation(); deleteTask(task._id); setOpenDropdownId(null); }}
+                                        className="w-full text-left px-3 py-2 text-[11px] text-zinc-300 hover:bg-rose-500/10 hover:text-rose-400 flex items-center gap-2 transition"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                        Delete
+                                      </button>
+                                    </div>
+                                  </>
+                                )}
+                              </div>
                             </div>
                           </div>
                         </div>
-                        
-                        {/* Project / Folder */}
-                        <div className="flex items-center gap-1.5 w-full md:w-1/5 text-zinc-300 text-xs">
-                          <Folder className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
-                          <span className="truncate">{task.project || 'No Project'}</span>
-                        </div>
-
-                        {/* Status Pill */}
-                        <div className="w-full md:w-1/6">
-                          <span className={`px-2 py-0.5 text-[9px] font-bold uppercase rounded border inline-flex items-center gap-1 ${colorInfo.bg} ${colorInfo.text} ${colorInfo.border}`}>
-                            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${colorInfo.dot}`} />
-                            <span className="truncate">{task.status}</span>
-                          </span>
-                        </div>
-
-                        {/* Hours */}
-                        <div className="flex flex-col items-start md:items-center w-full md:w-1/6">
-                          <div className="text-[11px] font-mono font-medium text-zinc-300">
-                            {task.bill?.allocatedHours || 0}h / <span className="text-amber-500 font-semibold">{task.bill?.billedHours || 0}h</span> / {task.bill?.actualHours || 0}h
-                          </div>
-                        </div>
-
-                        {/* Actions */}
-                        <div className="flex items-center gap-1.5 w-full md:w-auto justify-end shrink-0">
-                          {task.source && (
-                            <span className="px-1.5 py-0.5 text-[9px] font-semibold text-zinc-400 bg-zinc-900 border border-zinc-800 rounded">{task.source}</span>
-                          )}
-                          {task.type && (
-                            <span className="px-1.5 py-0.5 text-[9px] font-semibold text-zinc-400 bg-zinc-900 border border-zinc-800 rounded">{task.type}</span>
-                          )}
-                          <button 
-                            onClick={() => handleCopyTaskDetails(task)} 
-                            title="Copy details as text"
-                            className="p-1 text-zinc-500 hover:text-orange-400 rounded border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 transition flex items-center gap-1"
-                          >
-                            {copiedId === task._id ? (
-                              <Check className="w-3 h-3 text-emerald-400" />
-                            ) : (
-                              <Copy className="w-3 h-3" />
-                            )}
-                          </button>
-                          <button 
-                            onClick={() => openEditModal(task)} 
-                            title="Edit task log"
-                            className="p-1 text-zinc-500 hover:text-white rounded border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 transition"
-                          >
-                            <Edit2 className="w-3 h-3" />
-                          </button>
-                          <button 
-                            onClick={() => deleteTask(task._id)} 
-                            title="Delete task log"
-                            className="p-1 text-zinc-500 hover:text-red-400 rounded border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 transition"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
-                        </div>
-                      </div>
                       );
                     })}
                   </div>

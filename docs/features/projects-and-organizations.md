@@ -1,7 +1,7 @@
 # Projects & Organizations
 
 ## Overview
-The Bill Archive Platform organizes work logically through **Organizations** and **Projects**. This hierarchical structure allows for multi-tenant scalability, granular role-based access control (RBAC), and logical partitioning of tasks and resources.
+The My Bill Space Platform organizes work logically through **Organizations** and **Projects**. This hierarchical structure allows for multi-tenant scalability, granular role-based access control (RBAC), and logical partitioning of tasks and resources.
 
 ## 1. Organizations
 

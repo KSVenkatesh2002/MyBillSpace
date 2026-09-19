@@ -26,6 +26,7 @@ export default function Footer() {
             <h4 className="text-white font-bold mb-4">Company</h4>
             <ul className="space-y-2">
               <li><Link href="/about" className="text-sm text-zinc-400 hover:text-orange-400 transition">About</Link></li>
+              <li><Link href="/creator" className="text-sm text-zinc-400 hover:text-orange-400 transition">Developer</Link></li>
               <li><Link href="/contact" className="text-sm text-zinc-400 hover:text-orange-400 transition">Contact</Link></li>
             </ul>
           </div>

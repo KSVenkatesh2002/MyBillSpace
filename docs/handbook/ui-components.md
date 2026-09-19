@@ -1,6 +1,6 @@
 # UI Components Handbook
 
-This document provides a comprehensive, hierarchical reference for all UI components in the Bill Archive Platform, including their props, visual states, internal state variables, interactive elements, button handlers, and API side-effects.
+This document provides a comprehensive, hierarchical reference for all UI components in the My Bill Space Platform, including their props, visual states, internal state variables, interactive elements, button handlers, and API side-effects.
 
 ---
 

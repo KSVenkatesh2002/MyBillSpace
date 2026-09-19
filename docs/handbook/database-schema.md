@@ -1,6 +1,6 @@
 # Database Schema & Side-Effects Handbook
 
-This document provides a detailed reference for the PostgreSQL / Supabase database schema used by the Bill Archive Platform, including tables, columns, foreign keys, and API side-effects.
+This document provides a detailed reference for the PostgreSQL / Supabase database schema used by the My Bill Space Platform, including tables, columns, foreign keys, and API side-effects.
 
 ---
 

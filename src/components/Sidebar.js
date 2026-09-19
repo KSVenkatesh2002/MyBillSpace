@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname, useRouter, useParams } from 'next/navigation';
 import { useDispatch, useSelector } from 'react-redux';
 import { 
@@ -11,7 +12,8 @@ import {
   LogOut, 
   FileText,
   Menu,
-  X
+  X,
+  Code2
 } from 'lucide-react';
 import { logout } from '@/lib/store/authSlice';
 import { CONFIG } from '@/lib/config';
@@ -46,8 +48,8 @@ export default function Sidebar() {
       {/* Mobile Header Bar */}
       <div className="md:hidden fixed top-0 left-0 right-0 z-40 bg-[#0a0a0a] border-b border-zinc-800 px-3.5 py-2.5 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <div className="w-6 h-6 rounded-md bg-orange-600 flex items-center justify-center text-white font-bold text-xs shadow-md">
-            B
+          <div className="w-6 h-6 flex items-center justify-center shrink-0">
+            <Image src="/logo.png" alt="Logo" width={24} height={24} className="object-contain" />
           </div>
           <span className="text-white font-bold text-xs tracking-wide">{CONFIG.SITE_NAME}</span>
         </div>
@@ -74,12 +76,11 @@ export default function Sidebar() {
         {/* Brand & Org */}
         <div className="p-4 pb-3 border-b border-zinc-800/80 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-md bg-orange-600 flex items-center justify-center text-white font-bold text-xs shadow-md shadow-orange-600/20">
-              B
+            <div className="w-7 h-7 flex items-center justify-center shrink-0">
+              <Image src="/logo.png" alt="Logo" width={28} height={28} className="object-contain" />
             </div>
             <div>
               <h1 className="text-white font-bold text-xs tracking-wide">{CONFIG.SITE_NAME}</h1>
-              <p className="text-[9px] text-zinc-500 font-medium uppercase tracking-widest">{activeOrgId}</p>
             </div>
           </div>
           <button
@@ -121,6 +122,16 @@ export default function Sidebar() {
             </div>
           )}
         </nav>
+
+        {/* Creator Branding */}
+        <div className="px-4 pb-3 mt-auto text-[10px] text-zinc-500 font-medium">
+          <div className="border-t border-zinc-800/80 pt-3 flex flex-col gap-1.5">
+            <span>Built by <a href="https://venkatesh-k-s.vercel.app/" target="_blank" rel="noopener noreferrer" className="text-zinc-400 hover:text-orange-400 hover:underline">Venkatesh K S</a></span>
+            <Link href="/creator" className="text-zinc-500 hover:text-orange-400 flex items-center gap-1.5 transition">
+              <Code2 className="w-3.5 h-3.5" /> Meet the Developer
+            </Link>
+          </div>
+        </div>
 
         {/* User Profile Footer */}
         <div className="p-3 border-t border-zinc-800/80">

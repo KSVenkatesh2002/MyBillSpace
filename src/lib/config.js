@@ -5,8 +5,9 @@
 
 export const CONFIG = {
   USE_NEW_UI: true, // Fallback flag to switch between old and new UI layouts
-  SITE_NAME: 'Bill Archive',
+  SITE_NAME: 'My Bill Space',
   SITE_INITIAL: 'B',
+  SITE_URL: 'https://mybillspace.vercel.app',
   SUBTITLE: 'Pro Desktop Edition',
   DESCRIPTION: 'Multi-User Task Management • Status Change Audit Logging • Timeframe & Project Text Exports',
 

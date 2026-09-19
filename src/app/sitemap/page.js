@@ -277,7 +277,7 @@ export default function VisualSitemap() {
                     <span>Project Scopes</span>
                   </span>
                   <Link
-                    href={`${dashboardPath}/project/BillArchive`}
+                    href={`${dashboardPath}/project/MyBillSpace`}
                     className="text-amber-400 hover:text-amber-300 text-[11px] font-semibold flex items-center gap-1"
                   >
                     <span>Demo</span>

@@ -1,6 +1,6 @@
 # Complete API Endpoint Reference
 
-This document provides complete technical specifications for **all 31 API endpoints across 20 handler files** in the Bill Archive Platform.
+This document provides complete technical specifications for **all 31 API endpoints across 20 handler files** in the My Bill Space Platform.
 
 ---
 

@@ -1,7 +1,7 @@
 # Deployment Guide
 
 ## 1. Prerequisites
-Before deploying the Bill Archive Platform to a production environment, ensure you have the following credentials and services provisioned:
+Before deploying the My Bill Space Platform to a production environment, ensure you have the following credentials and services provisioned:
 - **Supabase Project**: An active Supabase database and authentication instance.
 - **Node.js Environment**: A hosting provider capable of running Next.js SSR (e.g., Vercel, Railway, AWS Amplify). Vercel is the recommended platform.
 

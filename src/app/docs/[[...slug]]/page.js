@@ -5,13 +5,15 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeSlug from 'rehype-slug';
 
+import { CONFIG } from '@/lib/config';
+
 export async function generateMetadata({ params }) {
   const resolvedParams = await params;
   const slugArr = resolvedParams?.slug || ['architecture', 'overview'];
   const titleStr = slugArr.join(' / ').replace(/-/g, ' ');
   return {
     title: `Documentation - ${titleStr}`,
-    description: 'System Documentation & API Reference for Bill Archive Platform'
+    description: `System Documentation & API Reference for ${CONFIG.SITE_NAME} Platform`
   };
 }
 

@@ -3,6 +3,8 @@ import { BookOpen, ArrowLeft } from 'lucide-react';
 import DocsSidebar from '@/components/DocsSidebar';
 import HashScroller from '@/components/HashScroller';
 
+import { CONFIG } from '@/lib/config';
+
 export default function DocsLayout({ children }) {
   return (
     <div className="min-h-screen bg-black text-zinc-100 flex flex-col font-sans">
@@ -15,7 +17,7 @@ export default function DocsLayout({ children }) {
           </Link>
           <div className="flex items-center gap-2">
             <BookOpen className="w-5 h-5 text-orange-500" />
-            <span className="font-bold text-base tracking-wide text-white">Bill Archive Documentation</span>
+            <span className="font-bold text-base tracking-wide text-white">{CONFIG.SITE_NAME} Documentation</span>
           </div>
         </div>
         <div className="text-xs font-mono text-zinc-500 hidden sm:block">
