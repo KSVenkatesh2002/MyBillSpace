@@ -48,16 +48,21 @@ export const authService = {
       throw new Error('Invalid email or password.');
     }
 
+    const orgId = user.organization?._id
+      ? user.organization._id.toString()
+      : (user.organization?.id
+        ? user.organization.id.toString()
+        : (user.organization ? user.organization.toString() : ''));
+    const orgSlug = user.organization?.slug || user.orgId || '';
+
     const token = await signToken({
       userId: user._id.toString(),
       email: user.email,
       name: user.name,
       role: user.role,
+      orgId,
+      orgSlug,
     });
-
-    const orgId = user.organization?._id 
-      ? user.organization._id.toString() 
-      : (user.organization ? user.organization.toString() : '');
 
     return {
       token,
@@ -66,7 +71,8 @@ export const authService = {
         email: user.email,
         name: user.name,
         role: user.role,
-        orgId
+        orgId,
+        orgSlug,
       }
     };
   },
@@ -114,11 +120,14 @@ export const authService = {
     };
 
     const createdUser = await dbService.createUser(newUserDoc);
+    const createdOrgId = (createdOrg._id || createdOrg.id).toString();
     const token = await signToken({
       userId: createdUser._id.toString(),
       email: createdUser.email,
       name: createdUser.name,
       role: createdUser.role,
+      orgId: createdOrgId,
+      orgSlug: createdOrg.slug || finalSlug,
     });
 
     return {
@@ -128,7 +137,8 @@ export const authService = {
         email: createdUser.email,
         name: createdUser.name,
         role: createdUser.role,
-        orgId: createdOrg._id.toString()
+        orgId: createdOrgId,
+        orgSlug: createdOrg.slug || finalSlug,
       }
     };
   }

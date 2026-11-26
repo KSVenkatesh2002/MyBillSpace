@@ -1,23 +1,35 @@
 'use client';
 
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { Calendar as CalendarIcon, Clock, X, FileText, Activity, List, Save, ChevronDown } from 'lucide-react';
+import { Calendar as CalendarIcon, Clock, X, Activity, List, Save, ChevronDown, Search } from 'lucide-react';
 import { apiClient } from '@/lib/apiClient';
+import {
+  formatLocalDate,
+  getTaskLastLogTime,
+  sortTasksByLastLogTime,
+  matchesTaskSearch,
+  parseClickupInfo,
+} from '@/lib/utils/weekUtils';
 import Loader from './Loader';
 
 export default function LogTimeModal({ isOpen, onClose, tasks, onSubmit }) {
   const [selectedTaskId, setSelectedTaskId] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(() => formatLocalDate(new Date()));
   const [allocatedHours, setAllocatedHours] = useState('');
   const [billedHours, setBilledHours] = useState('');
   const [actualHours, setActualHours] = useState('');
   const [status, setStatus] = useState('');
   const [statuses, setStatuses] = useState([]);
   const [modalTasks, setModalTasks] = useState([]);
+  const [searchedTasks, setSearchedTasks] = useState([]);
+  const [hasMoreRemote, setHasMoreRemote] = useState(false);
   const [isLoadingTasks, setIsLoadingTasks] = useState(false);
+  const [isSearchingRemote, setIsSearchingRemote] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [taskSearch, setTaskSearch] = useState('');
   const dropdownRef = useRef(null);
+  const searchInputRef = useRef(null);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -29,27 +41,80 @@ export default function LogTimeModal({ isOpen, onClose, tasks, onSubmit }) {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const handleClose = () => {
+    setTaskSearch('');
+    setDropdownOpen(false);
+    onClose();
+  };
+
   useEffect(() => {
-    if (isOpen) {
+    if (!isOpen) return;
+    let cancelled = false;
+
+    Promise.resolve().then(() => {
+      if (cancelled) return;
+      setTaskSearch('');
+      setIsLoadingTasks(true);
+
       apiClient.getStatuses()
-        .then(data => {
-          if (data.success && data.statuses) {
+        .then((data) => {
+          if (!cancelled && data.success && data.statuses) {
             setStatuses(data.statuses);
           }
         })
-        .catch(err => console.error(err));
+        .catch((err) => console.error(err));
 
-      setIsLoadingTasks(true);
-      apiClient.getTasks({ limit: 100, timeframe: 'all' })
-        .then(data => {
-          if (data.success && data.tasks) {
+      apiClient.getTasks({ limit: 500, timeframe: 'all' })
+        .then((data) => {
+          if (!cancelled && data.success && data.tasks) {
             setModalTasks(data.tasks);
+            setHasMoreRemote(Boolean(data.hasMore));
           }
         })
-        .catch(err => console.error(err))
-        .finally(() => setIsLoadingTasks(false));
-    }
+        .catch((err) => console.error(err))
+        .finally(() => {
+          if (!cancelled) setIsLoadingTasks(false);
+        });
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen]);
+
+  useEffect(() => {
+    if (dropdownOpen && searchInputRef.current) {
+      setTimeout(() => searchInputRef.current?.focus(), 0);
+    }
+  }, [dropdownOpen]);
+
+  // If org/user has >500 tasks, also search backend when typing so old tasks are always reachable
+  useEffect(() => {
+    const trimmed = taskSearch.trim();
+    if (!isOpen || !hasMoreRemote || trimmed.length < 2) {
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setIsSearchingRemote(true);
+      try {
+        const res = await apiClient.getTasks({ limit: 100, timeframe: 'all', search: trimmed });
+        if (!cancelled && res.success && Array.isArray(res.tasks)) {
+          setSearchedTasks(res.tasks);
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        if (!cancelled) setIsSearchingRemote(false);
+      }
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [isOpen, hasMoreRemote, taskSearch]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -65,47 +130,57 @@ export default function LogTimeModal({ isOpen, onClose, tasks, onSubmit }) {
         status: status || undefined
       });
 
-      // Reset form
       setSelectedTaskId('');
-      setDate(new Date().toISOString().split('T')[0]);
+      setTaskSearch('');
+      setDate(formatLocalDate(new Date()));
       setAllocatedHours('');
       setBilledHours('');
       setActualHours('');
       setStatus('');
-    } catch(err) {
+    } catch (err) {
       console.error(err);
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // Combine tasks from props and tasks fetched specifically for the modal
-  const combinedTasks = useMemo(() => {
-    return [...tasks, ...modalTasks];
-  }, [tasks, modalTasks]);
+  // Deduplicate parent tasks (preferring modalTasks / searchedTasks full entries over flattened rows)
+  const uniqueTasks = useMemo(() => {
+    const effectiveSearchedTasks =
+      isOpen && hasMoreRemote && taskSearch.trim().length >= 2 ? searchedTasks : [];
+    const map = new Map();
+    [...tasks, ...modalTasks, ...effectiveSearchedTasks].forEach((t) => {
+      const key = t._originalId || t._id;
+      if (!key) return;
+      const existing = map.get(key);
+      // Prefer full task object that contains all timeEntries (from modalTasks/searchedTasks)
+      if (!existing || (t.timeEntries?.length || 0) >= (existing.timeEntries?.length || 0)) {
+        map.set(key, t);
+      }
+    });
+    return Array.from(map.values());
+  }, [tasks, modalTasks, isOpen, hasMoreRemote, taskSearch, searchedTasks]);
 
-  // Get unique parent tasks
-  const uniqueTasks = Array.from(new Map(combinedTasks.map(t => [t._originalId || t._id, t])).values());
-
-  // Filter tasks that already have a time entry for the currently selected date
+  // Exclude tasks that already have a time entry on the chosen date, then sort by last log time descending
   const availableTasks = useMemo(() => {
-    return uniqueTasks.filter(task => {
+    const eligible = uniqueTasks.filter(task => {
       if (!task.timeEntries || task.timeEntries.length === 0) return true;
 
       const hasEntryOnDate = task.timeEntries.some(te => {
         if (!te.date) return false;
-        try {
-          // Compare YYYY-MM-DD
-          const teDateStr = new Date(te.date).toISOString().split('T')[0];
-          return teDateStr === date;
-        } catch (e) {
-          return false;
-        }
+        return formatLocalDate(te.date) === date;
       });
 
       return !hasEntryOnDate;
     });
+
+    return sortTasksByLastLogTime(eligible);
   }, [uniqueTasks, date]);
+
+  const filteredTasks = useMemo(() => {
+    if (!taskSearch.trim()) return availableTasks;
+    return availableTasks.filter((t) => matchesTaskSearch(t, taskSearch));
+  }, [availableTasks, taskSearch]);
 
   // Reset selected task if it's no longer available for the new date
   useEffect(() => {
@@ -119,10 +194,16 @@ export default function LogTimeModal({ isOpen, onClose, tasks, onSubmit }) {
 
   if (!isOpen) return null;
 
+  const formatLastLogBadge = (task) => {
+    const ts = getTaskLastLogTime(task);
+    if (!ts) return '';
+    return new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  };
+
   return (
     <div
       className="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50"
-      onClick={onClose}
+      onClick={handleClose}
     >
       <div
         className="bg-[#0b0b0b] rounded-2xl w-full max-w-md border border-zinc-800 shadow-2xl flex flex-col max-h-[90vh]"
@@ -136,7 +217,7 @@ export default function LogTimeModal({ isOpen, onClose, tasks, onSubmit }) {
             Log Time for Existing Task
           </h2>
           <button
-            onClick={onClose}
+            onClick={handleClose}
             className="p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-900 hover:text-white transition-colors"
           >
             <X className="w-5 h-5" />
@@ -147,12 +228,16 @@ export default function LogTimeModal({ isOpen, onClose, tasks, onSubmit }) {
         <div className="p-6 overflow-y-auto">
           <form id="logTimeForm" onSubmit={handleSubmit} className="space-y-5">
 
-            {/* Task Select */}
-            {/* Task Select */}
+            {/* Task Select with Search & Last-Log-Time Sort */}
             <div ref={dropdownRef}>
-              <label className="block text-xs font-semibold text-zinc-400 mb-1.5 uppercase tracking-wider flex items-center gap-1.5">
-                <List className="w-3.5 h-3.5" />
-                Select Task
+              <label className="block text-xs font-semibold text-zinc-400 mb-1.5 uppercase tracking-wider flex items-center justify-between">
+                <span className="flex items-center gap-1.5">
+                  <List className="w-3.5 h-3.5" />
+                  Select Task
+                </span>
+                <span className="text-[10px] font-normal normal-case text-zinc-500">
+                  Sorted by last log time
+                </span>
               </label>
 
               <div className="relative">
@@ -164,14 +249,15 @@ export default function LogTimeModal({ isOpen, onClose, tasks, onSubmit }) {
                     {selectedTaskId ? (() => {
                       const sel = availableTasks.find(t => (t._originalId || t._id) === selectedTaskId);
                       if (!sel) return <span className="text-zinc-500">-- Select an existing task --</span>;
+                      const { hasClickup, clickupLabel, clickupUrl } = parseClickupInfo(sel.clickupId);
                       return (
                         <>
                           <span className="font-medium line-clamp-1 w-full block">{sel.name}</span>
-                          {(sel.clickupId || sel.project) && (
+                          {(hasClickup || sel.project) && (
                             <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                              {sel.clickupId && (
-                                <a href={sel.clickupId} target="_blank" onClick={(e) => e.stopPropagation()} className="hover:underline text-[10px] bg-orange-500/10 text-orange-400 px-1.5 py-0.5 rounded border border-orange-500/20 font-mono whitespace-nowrap">
-                                  {sel.clickupId.split('/').pop()}
+                              {hasClickup && (
+                                <a href={clickupUrl} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="hover:underline text-[10px] bg-orange-500/10 text-orange-400 px-1.5 py-0.5 rounded border border-orange-500/20 font-mono whitespace-nowrap">
+                                  {clickupLabel}
                                 </a>
                               )}
                               {sel.project && (
@@ -191,42 +277,83 @@ export default function LogTimeModal({ isOpen, onClose, tasks, onSubmit }) {
                 </div>
 
                 {dropdownOpen && (
-                  <div className="absolute z-[60] mt-2 w-full bg-[#0d0d0d] border border-zinc-800 rounded-xl shadow-2xl max-h-64 overflow-y-auto custom-scrollbar">
-                    {isLoadingTasks && availableTasks.length === 0 ? (
-                      <div className="px-4 py-4 text-sm text-zinc-500 text-center flex items-center justify-center gap-2">
-                        <div className="w-3 h-3 border border-orange-500 border-t-transparent rounded-full animate-spin"></div>
-                        Loading tasks...
+                  <div className="absolute z-[60] mt-2 w-full bg-[#0d0d0d] border border-zinc-800 rounded-xl shadow-2xl overflow-hidden">
+                    {/* Search Input */}
+                    <div className="p-2 border-b border-zinc-800 bg-black/90 sticky top-0 z-10" onClick={(e) => e.stopPropagation()}>
+                      <div className="relative flex items-center">
+                        <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 pointer-events-none" />
+                        <input
+                          ref={searchInputRef}
+                          type="text"
+                          value={taskSearch}
+                          onChange={(e) => setTaskSearch(e.target.value)}
+                          placeholder="Search old tasks by name, ClickUp, or project..."
+                          className="w-full bg-zinc-950 border border-zinc-800 rounded-lg pl-8 pr-7 py-2 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-orange-500"
+                        />
+                        {taskSearch && (
+                          <button
+                            type="button"
+                            onClick={() => setTaskSearch('')}
+                            className="absolute right-2 text-zinc-500 hover:text-white p-0.5"
+                            title="Clear search"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
-                    ) : availableTasks.length === 0 ? (
-                      <div className="px-4 py-4 text-sm text-zinc-500 text-center">No tasks available for this date</div>
-                    ) : (
-                      availableTasks.map(t => (
-                        <div 
-                          key={t._originalId || t._id}
-                          onClick={() => {
-                             setSelectedTaskId(t._originalId || t._id);
-                             setDropdownOpen(false);
-                          }}
-                          className={`px-4 py-3 text-sm cursor-pointer flex flex-col gap-1 transition-colors border-b border-zinc-800/50 last:border-0 ${selectedTaskId === (t._originalId || t._id) ? 'bg-orange-500/10' : 'text-zinc-200 hover:bg-zinc-800/50'}`}
-                        >
-                          <span className="font-medium line-clamp-1 w-full block">{t.name}</span>
-                          {(t.clickupId || t.project) && (
-                            <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                              {t.clickupId && (
-                                <a href={t.clickupId} target="_blank" onClick={(e) => e.stopPropagation()} className="hover:underline text-[10px] bg-orange-500/10 text-orange-400 px-1.5 py-0.5 rounded border border-orange-500/20 font-mono whitespace-nowrap">
-                                  {t.clickupId.split('/').pop()}
-                                </a>
-                              )}
-                              {t.project && (
-                                <span className="text-[10px] bg-zinc-800 text-zinc-400 px-1.5 py-0.5 rounded border border-zinc-700 whitespace-nowrap">
-                                  {t.project}
-                                </span>
+                    </div>
+
+                    <div className="max-h-60 overflow-y-auto custom-scrollbar">
+                      {(isLoadingTasks || isSearchingRemote) && filteredTasks.length === 0 ? (
+                        <div className="px-4 py-4 text-sm text-zinc-500 text-center flex items-center justify-center gap-2">
+                          <div className="w-3 h-3 border border-orange-500 border-t-transparent rounded-full animate-spin"></div>
+                          {isSearchingRemote ? 'Searching tasks...' : 'Loading tasks...'}
+                        </div>
+                      ) : filteredTasks.length === 0 ? (
+                        <div className="px-4 py-4 text-sm text-zinc-500 text-center">
+                          {taskSearch ? `No matching tasks for "${taskSearch}"` : 'No tasks available for this date'}
+                        </div>
+                      ) : (
+                        filteredTasks.map(t => {
+                          const taskId = t._originalId || t._id;
+                          const { hasClickup, clickupLabel, clickupUrl } = parseClickupInfo(t.clickupId);
+                          const lastLogLabel = formatLastLogBadge(t);
+                          return (
+                            <div
+                              key={taskId}
+                              onClick={() => {
+                                setSelectedTaskId(taskId);
+                                setDropdownOpen(false);
+                              }}
+                              className={`px-4 py-3 text-sm cursor-pointer flex flex-col gap-1 transition-colors border-b border-zinc-800/50 last:border-0 ${selectedTaskId === taskId ? 'bg-orange-500/10' : 'text-zinc-200 hover:bg-zinc-800/50'}`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-medium line-clamp-1 flex-1">{t.name}</span>
+                                {lastLogLabel && (
+                                  <span className="text-[10px] font-mono text-zinc-500 shrink-0">
+                                    {lastLogLabel}
+                                  </span>
+                                )}
+                              </div>
+                              {(hasClickup || t.project) && (
+                                <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                                  {hasClickup && (
+                                    <a href={clickupUrl} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="hover:underline text-[10px] bg-orange-500/10 text-orange-400 px-1.5 py-0.5 rounded border border-orange-500/20 font-mono whitespace-nowrap">
+                                      {clickupLabel}
+                                    </a>
+                                  )}
+                                  {t.project && (
+                                    <span className="text-[10px] bg-zinc-800 text-zinc-400 px-1.5 py-0.5 rounded border border-zinc-700 whitespace-nowrap">
+                                      {t.project}
+                                    </span>
+                                  )}
+                                </div>
                               )}
                             </div>
-                          )}
-                        </div>
-                      ))
-                    )}
+                          );
+                        })
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
@@ -234,7 +361,7 @@ export default function LogTimeModal({ isOpen, onClose, tasks, onSubmit }) {
               {/* Invisible required input for native form validation */}
               <input type="text" className="h-0 w-0 absolute opacity-0 pointer-events-none" required value={selectedTaskId} onChange={() => {}} />
 
-              {availableTasks.length === 0 && (
+              {availableTasks.length === 0 && !isLoadingTasks && (
                 <p className="text-[10px] text-red-400 mt-1.5">All tasks already have logged time for this date.</p>
               )}
             </div>
@@ -311,12 +438,12 @@ export default function LogTimeModal({ isOpen, onClose, tasks, onSubmit }) {
                 />
               </div>
             </div>
-            
+
             {/* Footer */}
             <div className="pt-5 mt-2 border-t border-zinc-800/80 flex justify-end gap-3">
               <button
                 type="button"
-                onClick={onClose}
+                onClick={handleClose}
                 className="px-4 py-2 rounded-xl text-sm font-semibold text-zinc-400 hover:text-white hover:bg-zinc-900 transition-colors"
               >
                 Cancel

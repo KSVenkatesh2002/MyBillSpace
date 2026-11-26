@@ -6,9 +6,15 @@ import { billService } from '@/lib/services/billService';
 export async function GET() {
   try {
     const user = await getAuthUser();
-    
-    // Auth security: Must be logged in AND have 'superAdmin' role
-    if (!user || user.role !== 'superAdmin') {
+    if (!user || !user.email) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized' },
+        { status: 401 }
+      );
+    }
+
+    const dbUser = await dbService.findUserByEmail(user.email);
+    if (!dbUser || dbUser.isDeleted || dbUser.role !== 'superAdmin') {
       return NextResponse.json(
         { success: false, error: 'Forbidden: Super Admin access only.' },
         { status: 403 }

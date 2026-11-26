@@ -37,7 +37,7 @@ export default function UserProjectPage() {
 
   // Select states from Redux store
   const { currentUser } = useSelector((state) => state.auth);
-  const { dynamicFields } = useSelector((state) => state.org);
+  const { dynamicFields, enabledFields } = useSelector((state) => state.org);
   const {
     tasks,
     loading,
@@ -46,6 +46,7 @@ export default function UserProjectPage() {
     metrics,
     filterSource,
     filterType,
+    filterProject,
     filterTimeframe,
     customFilters,
     activeHistoryTask
@@ -72,7 +73,8 @@ export default function UserProjectPage() {
     try {
       const user = await dispatch(checkAuth()).unwrap();
       if (user) {
-        if (user.id !== userId) {
+        const matchesOrg = user.orgId === orgId || (user.orgSlug && user.orgSlug === orgId);
+        if (user.id !== userId || !matchesOrg) {
           if (user.role !== 'superAdmin' && !user.orgId) {
             alert('Your account is not linked to any organization.');
             return;
@@ -95,39 +97,17 @@ export default function UserProjectPage() {
 
   const handleFetchOrgConfig = async () => {
     try {
-      const orgData = await dispatch(fetchOrgConfig()).unwrap();
-      if (orgData) {
-        const fields = orgData.dynamicFields || [];
-
-        // Seed default filter values from organization config
-        const sourceField = fields.find(f => f.name === 'source');
-        if (sourceField?.defaultValue) {
-          dispatch(setFilterSource(sourceField.defaultValue));
-        }
-
-        const typeField = fields.find(f => f.name === 'typeOfWork');
-        if (typeField?.defaultValue) {
-          dispatch(setFilterType(typeField.defaultValue));
-        }
-
-        const initialCustomFilters = {};
-        fields.forEach(f => {
-          if (f.name !== 'source' && f.name !== 'typeOfWork' && f.name !== 'project') {
-            if (f.defaultValue !== undefined && f.defaultValue !== null && f.defaultValue !== '') {
-              initialCustomFilters[f.name] = String(f.defaultValue);
-            }
-          }
-        });
-        if (Object.keys(initialCustomFilters).length > 0) {
-          dispatch(setCustomFilters(initialCustomFilters));
-        }
-      }
+      await dispatch(fetchOrgConfig()).unwrap();
     } catch (err) {
       console.error('Failed to load organization config:', err);
     }
   };
 
   useEffect(() => {
+    dispatch(setFilterSource('all'));
+    dispatch(setFilterType('all'));
+    dispatch(setFilterTimeframe('all'));
+    dispatch(setCustomFilters({}));
     dispatch(setFilterProject(decodedProjectName));
     handleCheckAuth();
     handleFetchOrgConfig();
@@ -135,8 +115,10 @@ export default function UserProjectPage() {
 
   // Reload tasks when filters change
   useEffect(() => {
-    handleFetchTasks(1, true);
-  }, [filterSource, filterType, filterTimeframe, customFilters]);
+    if (filterProject === decodedProjectName) {
+      handleFetchTasks(1, true);
+    }
+  }, [filterSource, filterType, filterTimeframe, filterProject, customFilters, decodedProjectName]);
 
   // Load next page on scroll reach end
   const handleScroll = () => {
@@ -312,6 +294,8 @@ export default function UserProjectPage() {
           openEditModal={openEditModal}
           deleteTask={handleDeleteTask}
           dynamicFields={dynamicFields}
+          statusColors={enabledFields?.statusColors || {}}
+          weekStartDay={enabledFields?.weekStartDay ?? 0}
         />
 
         {/* Infinite Scroll loading indicator */}

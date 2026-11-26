@@ -5,7 +5,11 @@ import { dbService } from '@/lib/db/dbService';
 export async function GET() {
   try {
     const authUser = await getAuthUser();
-    if (!authUser || authUser.role !== 'superAdmin') {
+    if (!authUser) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+    const dbUser = await dbService.findUserById(authUser.userId);
+    if (!dbUser || dbUser.isDeleted || dbUser.role !== 'superAdmin') {
       return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
     }
 
@@ -19,7 +23,11 @@ export async function GET() {
 export async function POST(request) {
   try {
     const authUser = await getAuthUser();
-    if (!authUser || authUser.role !== 'superAdmin') {
+    if (!authUser) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+    const dbUser = await dbService.findUserById(authUser.userId);
+    if (!dbUser || dbUser.isDeleted || dbUser.role !== 'superAdmin') {
       return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
     }
 

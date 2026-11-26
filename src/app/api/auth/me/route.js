@@ -25,16 +25,16 @@ export async function GET() {
     user: {
       id: dbUser._id.toString(),
       userId: dbUser._id.toString(),
-      email: dbUser.email,
+      email: dbUser.email || '',
       name: dbUser.name,
       role: dbUser.role || 'user',
-      email: dbUser.email || '',
       bio: dbUser.bio || '',
       phone: dbUser.phone || '',
       title: dbUser.title || '',
       clickUpToken: dbUser.clickUpToken || '',
       avatarUrl: dbUser.avatarUrl || '',
-      orgId: dbUser.organization?._id ? dbUser.organization._id.toString() : (dbUser.organization ? dbUser.organization.toString() : '')
+      orgId: dbUser.organization?._id ? dbUser.organization._id.toString() : (dbUser.organization?.id ? dbUser.organization.id.toString() : (dbUser.organization ? dbUser.organization.toString() : '')),
+      orgSlug: dbUser.organization?.slug || dbUser.orgId || ''
     }
   });
 }

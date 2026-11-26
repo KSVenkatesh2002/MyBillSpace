@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { apiClient } from '@/lib/apiClient';
 import { updateOrgConfig, DEFAULT_ENABLED_FIELDS, BUILTIN_FIELD_LABELS, DISPLAY_LOCATION_OPTIONS } from '@/lib/store/orgSlice';
 import { CONFIG } from '@/lib/config';
+import { DAYS_OF_WEEK, normalizeWeekStartDay, getWeekEndDay, getDayLabel } from '@/lib/utils/weekUtils';
 import SectionCard from '@/components/SectionCard';
 import Select from '@/components/Select';
 import Toggle from '@/components/Toggle';
@@ -32,7 +33,8 @@ import {
   Settings,
   Plus,
   Trash,
-  ChevronDown
+  ChevronDown,
+  Calendar
 } from 'lucide-react';
 
 const AVATAR_PRESETS = [
@@ -91,12 +93,13 @@ export default function ProfilePage() {
       try {
         const auth = await apiClient.checkAuth();
         if (auth.authenticated && auth.user) {
-          if (auth.user.id !== userId || auth.user.orgId !== orgId) {
-          if (auth.user.role !== 'superAdmin' && !auth.user.orgId) {
-            alert('Your account is not linked to any organization.');
-            return;
-          }
-          router.push(`/${auth.user.orgId}/${auth.user.id}/profile`);
+          const matchesOrg = auth.user.orgId === orgId || (auth.user.orgSlug && auth.user.orgSlug === orgId);
+          if (auth.user.id !== userId || !matchesOrg) {
+            if (auth.user.role !== 'superAdmin' && !auth.user.orgId) {
+              alert('Your account is not linked to any organization.');
+              return;
+            }
+            router.push(`/${auth.user.orgId}/${auth.user.id}/profile`);
             return;
           }
           setCurrentUser(auth.user);
@@ -939,7 +942,7 @@ export default function ProfilePage() {
               </div>
             )}
 
-            <div className="pt-4 border-t border-zinc-900 flex justify-end">
+              <div className="pt-4 border-t border-zinc-900 flex justify-end">
               <button
                 type="button"
                 onClick={() => handleSaveOrgConfig()}
@@ -948,6 +951,89 @@ export default function ProfilePage() {
               >
                 {savingOrg ? 'Saving Configuration...' : 'Save Organization Schema'}
               </button>
+            </div>
+          </SectionCard>
+        )}
+
+        {isAdmin && (
+          <SectionCard className="!bg-[#0b0b0b] shadow-xl">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-zinc-800 gap-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 bg-orange-500/10 rounded-xl border border-orange-500/20 text-orange-500">
+                  <Calendar className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-white uppercase tracking-wider">
+                    Organization Week Cycle
+                  </h3>
+                  <p className="text-[11px] text-zinc-400 mt-1">
+                    Configure which day starts and ends your organization&apos;s billing week (e.g., Sunday to Saturday, Saturday to Friday, or Wednesday to Tuesday).
+                  </p>
+                </div>
+              </div>
+              <span className="text-xs font-bold px-3 py-1.5 rounded-lg bg-orange-500/10 text-orange-400 border border-orange-500/20 shrink-0 self-start sm:self-auto">
+                {getDayLabel(enabledFields.weekStartDay, true)} → {getDayLabel(getWeekEndDay(enabledFields.weekStartDay), true)}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+              <Select
+                label="Week Start Day"
+                value={normalizeWeekStartDay(enabledFields.weekStartDay)}
+                onChange={(e) => {
+                  const newStart = normalizeWeekStartDay(e.target.value);
+                  const updated = { ...enabledFields, weekStartDay: newStart };
+                  setEnabledFields(updated);
+                  handleSaveOrgConfig(updated);
+                }}
+                options={DAYS_OF_WEEK.map((d) => ({ value: d.value, label: d.label }))}
+                className="w-full bg-black border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-orange-500 appearance-none cursor-pointer"
+              />
+
+              <Select
+                label="Week End Day (Auto-Synced)"
+                value={getWeekEndDay(enabledFields.weekStartDay)}
+                onChange={(e) => {
+                  const selectedEnd = normalizeWeekStartDay(e.target.value);
+                  const newStart = (selectedEnd + 1) % 7;
+                  const updated = { ...enabledFields, weekStartDay: newStart };
+                  setEnabledFields(updated);
+                  handleSaveOrgConfig(updated);
+                }}
+                options={DAYS_OF_WEEK.map((d) => ({ value: d.value, label: d.label }))}
+                className="w-full bg-black border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-orange-500 appearance-none cursor-pointer"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider mr-1">Quick Presets:</span>
+              {[
+                { start: 0, label: 'Sun → Sat (Default)' },
+                { start: 1, label: 'Mon → Sun' },
+                { start: 6, label: 'Sat → Fri' },
+                { start: 3, label: 'Wed → Tue' },
+              ].map((preset) => {
+                const isActive = normalizeWeekStartDay(enabledFields.weekStartDay) === preset.start;
+                return (
+                  <button
+                    key={preset.start}
+                    type="button"
+                    disabled={savingOrg}
+                    onClick={() => {
+                      const updated = { ...enabledFields, weekStartDay: preset.start };
+                      setEnabledFields(updated);
+                      handleSaveOrgConfig(updated);
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold border transition ${
+                      isActive
+                        ? 'bg-orange-600 text-white border-orange-500 shadow shadow-orange-600/20'
+                        : 'bg-black text-zinc-400 border-zinc-800 hover:text-white hover:border-zinc-700'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
             </div>
           </SectionCard>
         )}

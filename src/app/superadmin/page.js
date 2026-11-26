@@ -1,6 +1,6 @@
 'use client';
 
-import { useAdmin } from './layout';
+import { useAdmin } from './SuperAdminShell';
 import { Database, AlertTriangle, CheckCircle, Settings } from 'lucide-react';
 import { CONFIG } from '@/lib/config';
 

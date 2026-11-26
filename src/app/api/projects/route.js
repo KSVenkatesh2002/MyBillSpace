@@ -2,16 +2,24 @@ import { NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/auth';
 import { dbService } from '@/lib/db/dbService';
 
-export async function GET() {
+export async function GET(request) {
   try {
     const user = await getAuthUser();
-    if (!user) {
+    if (!user || !user.email) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
 
     const dbUser = await dbService.findUserByEmail(user.email);
-    const userId = user.userId || user.id;
-    const orgId = dbUser?.organization?._id || dbUser?.organization?.id;
+    if (!dbUser || dbUser.isDeleted) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const requestedOrgId = searchParams.get('orgId');
+    const userId = dbUser._id?.toString() || user.userId || user.id;
+    const orgId = (dbUser.role === 'superAdmin' && requestedOrgId)
+      ? requestedOrgId
+      : (dbUser.organization?._id || dbUser.organization?.id);
 
     // Fetch user/org projects
     const userProjects = await dbService.getUserProjects(userId);
@@ -22,7 +30,10 @@ export async function GET() {
     const taskProjects = tasksResult.tasks ? Array.from(new Set(tasksResult.tasks.map(t => t.project))).filter(Boolean) : [];
 
     // Also include dynamicFields project options if available
-    const orgProjects = dbUser?.organization?.dynamicFields?.find(f => f.name === 'project')?.options || [];
+    const targetOrg = (dbUser.role === 'superAdmin' && requestedOrgId)
+      ? await dbService.findOrganizationById(requestedOrgId)
+      : dbUser.organization;
+    const orgProjects = targetOrg?.dynamicFields?.find(f => f.name === 'project')?.options || [];
 
     const combined = Array.from(new Set([...userProjects, ...taskProjects, ...orgProjects])).sort();
 

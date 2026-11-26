@@ -136,8 +136,9 @@ export const apiClient = {
     return fetchJSON(url);
   },
 
-  getProjects() {
-    return fetchJSON('/projects');
+  getProjects(orgId = null) {
+    const url = orgId ? `/projects?orgId=${encodeURIComponent(orgId)}` : '/projects';
+    return fetchJSON(url);
   },
 
   createProject(projectName) {

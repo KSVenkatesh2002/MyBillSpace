@@ -6,7 +6,7 @@ let dbInstance = null;
 function getKnex() {
   if (!dbInstance) {
     if (!process.env.DATABASE_URL && !process.env.POSTGRES_URL) {
-      throw new Error('[PostgreSQL Error] DATABASE_URL is not set in process.env. Please configure your Supabase connection URI in .env.local');
+      throw new Error('[PostgreSQL Error] DATABASE_URL is not set in process. Please configure your Supabase connection URI in .env.local');
     }
     dbInstance = knex(knexConfig);
   }
@@ -27,7 +27,7 @@ export const pgAdapter = {
       .leftJoin('roles as r', 'u.role_id', 'r.id')
       .leftJoin('organizations as o', 'u.organization_id', 'o.id')
       .select('u.*', 'r.code as role_code', 'r.name as role_name', 'o.slug as org_slug', 'o.name as org_name')
-      .where('u.email', email)
+      .whereRaw('LOWER(u.email) = LOWER(?)', [email])
       .first();
 
     if (!user) return null;
@@ -66,126 +66,30 @@ export const pgAdapter = {
       name: u.name,
       email: u.email,
       role: u.role_code,
-      organization: u.org_slug || u.organization_id
+      organization: u.org_slug || u.organization_id,
+      createdAt: u.created_at
     }));
-  },
-
-  async findOrganizationById(id) {
-    const db = getKnex();
-    const org = await db('organizations').where({ id }).first();
-    if (!org) return null;
-
-    const fields = await db('organization_fields').where({ organization_id: id }).orderBy('created_at', 'asc');
-    
-    const fieldIds = fields.map(f => f.id);
-    let options = [];
-    if (fieldIds.length > 0) {
-      options = await db('organization_field_options').whereIn('field_id', fieldIds).orderBy('display_order', 'asc');
-    }
-
-    const dynamicFields = fields.map(f => {
-      const fieldOpts = options.filter(o => o.field_id === f.id);
-      return {
-        name: f.name,
-        label: f.label,
-        type: f.type,
-        defaultValue: f.default_value,
-        isRequired: f.is_required,
-        displayLocation: f.display_location,
-        options: fieldOpts.map(o => o.option_value)
-      };
-    });
-
-    return {
-      id: org.id,
-      name: org.name,
-      slug: org.slug,
-      enabledFields: typeof org.enabled_fields === 'string' ? JSON.parse(org.enabled_fields) : (org.enabled_fields || {}),
-      dynamicFields
-    };
-  },
-
-  async findOrganizationBySlug(slug) {
-    const db = getKnex();
-    const org = await db('organizations').where({ slug }).first();
-    if (!org) return null;
-    return this.findOrganizationById(org.id);
-  },
-
-  async createOrganization(orgDoc) {
-    const db = getKnex();
-    const [org] = await db('organizations').insert({
-      slug: orgDoc.slug,
-      name: orgDoc.name,
-      enabled_fields: JSON.stringify(orgDoc.enabledFields || {})
-    }).returning('*');
-    return this.findOrganizationById(org.id);
-  },
-
-  async updateOrganizationConfig(id, dynamicFields, enabledFields) {
-    const db = getKnex();
-    
-    if (enabledFields) {
-      await db('organizations').where({ id }).update({
-        enabled_fields: JSON.stringify(enabledFields)
-      });
-    }
-
-    if (dynamicFields && Array.isArray(dynamicFields)) {
-      await db('organization_fields').where({ organization_id: id }).del();
-      
-      for (const field of dynamicFields) {
-        const [insertedField] = await db('organization_fields').insert({
-          organization_id: id,
-          name: field.name,
-          label: field.label,
-          type: field.type,
-          default_value: field.defaultValue || '',
-          is_required: field.isRequired || false,
-          display_location: field.displayLocation || 'all'
-        }).returning('id');
-
-        if (field.options && Array.isArray(field.options)) {
-          for (let i = 0; i < field.options.length; i++) {
-            const opt = field.options[i];
-            const optVal = typeof opt === 'string' ? opt : (opt.value || opt.label);
-            await db('organization_field_options').insert({
-              field_id: insertedField.id,
-              option_label: optVal,
-              option_value: optVal,
-              display_order: i
-            });
-          }
-        }
-      }
-    }
-
-    return this.findOrganizationById(id);
-  },
-
-  async getOrganizations() {
-    const db = getKnex();
-    return db('organizations').select('*');
   },
 
   async createUser(userDoc) {
     const db = getKnex();
 
-    // Resolve role ID
     let roleId = null;
     if (userDoc.role) {
       const r = await db('roles').where({ code: userDoc.role }).first();
       roleId = r?.id;
     }
 
-    // Resolve Org ID
-    let orgId = null;
-    const targetOrgSlug = typeof userDoc.organization === 'object' ? userDoc.organization?.slug || userDoc.organization?.id : userDoc.organization;
+    const targetOrgSlug = typeof userDoc.organization === 'object'
+      ? (userDoc.organization?.id || userDoc.organization?._id || userDoc.organization?.slug)
+      : userDoc.organization;
     if (!targetOrgSlug) {
       throw new Error('Organization must be provided when creating a user.');
     }
-    const org = await db('organizations').where(isUUID(targetOrgSlug) ? { id: targetOrgSlug } : { slug: targetOrgSlug }).first();
-    orgId = org?.id;
+    const org = await db('organizations')
+      .where(isUUID(targetOrgSlug) ? { id: targetOrgSlug } : { slug: targetOrgSlug })
+      .first();
+    const orgId = org?.id;
 
     const [user] = await db('users').insert({
       name: userDoc.name,
@@ -237,7 +141,7 @@ export const pgAdapter = {
     }
 
     const user = await db('users').where({ id }).first();
-    return this.findUserByEmail(user.email);
+    return user ? this.findUserByEmail(user.email) : null;
   },
 
   async findTasks(query = {}, options = {}) {
@@ -257,17 +161,40 @@ export const pgAdapter = {
 
     if (query.organizationId || query.orgId) {
       const orgQuery = query.organizationId || query.orgId;
-      q = q.where(builder => {
-      if (isUUID(orgQuery)) {
-        builder.where('t.organization_id', orgQuery);
-      } else {
-        builder.where('o.slug', orgQuery);
-      }
+      q = q.where((builder) => {
+        if (isUUID(orgQuery)) {
+          builder.where('t.organization_id', orgQuery)
+            .orWhere((sub) => {
+              sub.whereNull('t.organization_id').where('u.organization_id', orgQuery);
+            });
+        } else {
+          builder.where('o.slug', orgQuery);
+        }
       });
     }
 
     if (query.project && query.project !== 'all') {
-      q = q.where('t.project', query.project);
+      const targetProject = String(query.project).trim();
+      q = q.where((builder) => {
+        builder.whereRaw('LOWER(TRIM(COALESCE(t.project, \'\'))) = LOWER(?)', [targetProject])
+          .orWhereExists(function() {
+            this.select('id')
+              .from('task_custom_values as cv_proj')
+              .whereRaw('cv_proj.task_id = t.id')
+              .where('cv_proj.field_name', 'project')
+              .whereRaw('LOWER(TRIM(COALESCE(cv_proj.field_value, \'\'))) = LOWER(?)', [targetProject]);
+          });
+      });
+    }
+
+    if (query.search && String(query.search).trim()) {
+      const pattern = `%${String(query.search).trim()}%`;
+      q = q.where((builder) => {
+        builder.where('t.name', 'ilike', pattern)
+          .orWhere('t.nick_name', 'ilike', pattern)
+          .orWhere('t.clickup_id', 'ilike', pattern)
+          .orWhere('t.project', 'ilike', pattern);
+      });
     }
 
     if (query.createdAt) {
@@ -280,15 +207,58 @@ export const pgAdapter = {
       if (query.workDate.$lte) q = q.where('t.work_date', '<=', query.workDate.$lte);
     }
 
+    if (query.sinceDate) {
+      const since = query.sinceDate;
+      q = q.where((builder) => {
+        builder.where('t.work_date', '>=', since)
+          .orWhere('t.created_at', '>=', since)
+          .orWhereExists(function() {
+            this.select('id')
+              .from('time_entries as te')
+              .whereRaw('te.task_id = t.id')
+              .where('te.date', '>=', since);
+          });
+      });
+    }
+
+    const dateRange = query.dateRange || (
+      Array.isArray(query.$or) && query.$or.length === 2 && query.$or[0]?.workDate
+        ? { start: query.$or[0].workDate.$gte, end: query.$or[0].workDate.$lte }
+        : null
+    );
+
+    if (dateRange && dateRange.start && dateRange.end) {
+      q = q.where((builder) => {
+        builder.where((wb) => {
+          wb.where('t.work_date', '>=', dateRange.start)
+            .where('t.work_date', '<=', dateRange.end);
+        }).orWhereExists(function() {
+          this.select('id')
+            .from('time_entries as te')
+            .whereRaw('te.task_id = t.id')
+            .where('te.date', '>=', dateRange.start)
+            .where('te.date', '<=', dateRange.end);
+        });
+      });
+    }
+
     const dynamicKeys = Object.keys(query).filter(k => k.startsWith('dynamicValues.'));
+    let textFieldNames = new Set();
+    if (dynamicKeys.length > 0) {
+      const orgFilter = query.organizationId || query.orgId;
+      let fieldMetaQuery = db('organization_fields').select('name', 'type');
+      if (orgFilter && isUUID(orgFilter)) {
+        fieldMetaQuery = fieldMetaQuery.where('organization_id', orgFilter);
+      }
+      const fieldMetaRows = await fieldMetaQuery;
+      textFieldNames = new Set(fieldMetaRows.filter(r => r.type === 'text').map(r => r.name));
+    }
+
     for (const key of dynamicKeys) {
       const fieldName = key.split('.')[1];
       const val = query[key];
 
       if (val === false || val === 'false') {
-        // If we want to find tasks where a boolean field is FALSE, it could either be
-        // explicitly set to 'false'/'', OR the row could simply not exist (implicit false).
-        // It's easier to say: exclude tasks where the field is explicitly 'true'.
         q = q.whereNotExists(function() {
           this.select('id')
             .from('task_custom_values as cv')
@@ -296,23 +266,44 @@ export const pgAdapter = {
             .where('cv.field_name', fieldName)
             .where('cv.field_value', 'ilike', '%true%');
         });
+      } else if (val === true || val === 'true') {
+        q = q.whereExists(function() {
+          this.select('id')
+            .from('task_custom_values as cv')
+            .whereRaw('cv.task_id = t.id')
+            .where('cv.field_name', fieldName)
+            .where('cv.field_value', 'ilike', '%true%');
+        });
+      } else if (textFieldNames.has(fieldName)) {
+        q = q.whereExists(function() {
+          this.select('id')
+            .from('task_custom_values as cv')
+            .whereRaw('cv.task_id = t.id')
+            .where('cv.field_name', fieldName)
+            .where('cv.field_value', 'ilike', `%${String(val).trim()}%`);
+        });
       } else {
         q = q.whereExists(function() {
           this.select('id')
             .from('task_custom_values as cv')
             .whereRaw('cv.task_id = t.id')
             .where('cv.field_name', fieldName)
-            .where('cv.field_value', 'ilike', `%${val}%`);
+            .whereRaw('LOWER(TRIM(COALESCE(cv.field_value, \'\'))) = LOWER(?)', [String(val).trim()]);
         });
       }
     }
 
-    q = q.orderBy('t.work_date', 'desc');
+    q = q.orderByRaw(
+      'GREATEST(COALESCE(t.work_date, t.created_at), COALESCE((SELECT MAX(te.date) FROM time_entries te WHERE te.task_id = t.id), t.work_date, t.created_at)) DESC, t.created_at DESC'
+    );
 
-    if (options.limit) q = q.limit(options.limit);
+    const limitNum = options.limit ? parseInt(options.limit, 10) : 0;
+    if (limitNum > 0) q = q.limit(limitNum + 1);
     if (options.skip) q = q.offset(options.skip);
 
-    const taskRows = await q;
+    const rawRows = await q;
+    const hasMore = limitNum > 0 ? rawRows.length > limitNum : false;
+    const taskRows = limitNum > 0 ? rawRows.slice(0, limitNum) : rawRows;
     const taskIds = taskRows.map(t => t.id);
 
     let customVals = [];
@@ -321,10 +312,12 @@ export const pgAdapter = {
     let statusHist = [];
 
     if (taskIds.length > 0) {
-      customVals = await db('task_custom_values').whereIn('task_id', taskIds);
-      docLinks = await db('task_doc_links').whereIn('task_id', taskIds);
-      timeEntries = await db('time_entries').whereIn('task_id', taskIds).orderBy('date', 'desc');
-      statusHist = await db('status_history').whereIn('task_id', taskIds).orderBy('timestamp', 'asc');
+      [customVals, docLinks, timeEntries, statusHist] = await Promise.all([
+        db('task_custom_values').whereIn('task_id', taskIds),
+        db('task_doc_links').whereIn('task_id', taskIds),
+        db('time_entries').whereIn('task_id', taskIds).orderBy('date', 'desc'),
+        db('status_history').whereIn('task_id', taskIds).orderBy('timestamp', 'asc')
+      ]);
     }
 
     const tasks = taskRows.map(t => {
@@ -338,6 +331,10 @@ export const pgAdapter = {
         dynamicValues[cv.field_name] = cv.field_value;
       });
 
+      const resolvedProject = (t.project && t.project !== 'General')
+        ? t.project
+        : (dynamicValues.project || t.project || 'General');
+
       return {
         _id: t.id,
         id: t.id,
@@ -346,11 +343,12 @@ export const pgAdapter = {
         clickupId: t.clickup_id || '',
         status: t.status,
         workDate: t.work_date,
-        project: t.project || 'General',
+        project: resolvedProject,
         userId: t.user_id,
         email: t.author_email || '',
         user: t.author_name || '',
         organization: t.org_slug || t.organization_id,
+        organizationId: t.organization_id,
         dynamicValues,
         docLinks: dLinks.map(dl => ({ _id: dl.id, label: dl.label, url: dl.url })),
         timeEntries: tEntries.map(te => ({
@@ -380,14 +378,16 @@ export const pgAdapter = {
     const totalAllocated = tasks.reduce((sum, t) => sum + (t.bill.allocatedHours || 0), 0);
     const totalBilled = tasks.reduce((sum, t) => sum + (t.bill.billedHours || 0), 0);
     const totalActual = tasks.reduce((sum, t) => sum + (t.bill.actualHours || 0), 0);
+    const completedCount = tasks.filter(t => ['complete', 'completed', 'done'].includes((t.status || '').toLowerCase())).length;
 
     return {
       tasks,
-      hasMore: false,
+      hasMore,
       metrics: {
         totalAllocated,
         totalBilled,
         totalActual,
+        completedCount,
         variance: totalBilled - totalActual
       }
     };
@@ -401,7 +401,6 @@ export const pgAdapter = {
   async createTask(taskDoc) {
     const db = getKnex();
 
-    // Resolve Org ID
     const targetOrgSlug = taskDoc.organization;
     if (!targetOrgSlug) {
       throw new Error('Task must be associated with an organization.');
@@ -557,10 +556,9 @@ export const pgAdapter = {
       .where({ organization_id: orgId })
       .orderBy('display_order', 'asc');
 
-    // If the org has no custom statuses, maybe it's not system_default. Let's return system_default's if it exists.
     if (rows.length === 0) {
       if (orgSlug !== 'system_default') {
-         return this.getStatuses('system_default');
+        return this.getStatuses('system_default');
       }
       throw new Error(`No statuses configured for '${orgSlug}'. Please seed the database or configure statuses.`);
     }
@@ -571,7 +569,6 @@ export const pgAdapter = {
     const db = getKnex();
     let org = await db('organizations').where(isUUID(orgSlug) ? { id: orgSlug } : { slug: orgSlug }).first();
 
-    // If saving to system_default and it doesn't exist, create it
     if (!org && orgSlug === 'system_default') {
       [org] = await db('organizations').insert({ slug: 'system_default', name: 'System Default' }).returning('*');
     }
@@ -584,7 +581,7 @@ export const pgAdapter = {
       const name = list[i];
       await db('organization_statuses').insert({
         organization_id: orgId,
-        name: name,
+        name,
         display_order: i + 1
       });
     }
@@ -617,9 +614,13 @@ export const pgAdapter = {
     const org = await db('organizations').where(isUUID(idOrSlug) ? { id: idOrSlug } : { slug: idOrSlug }).first();
     if (!org) return null;
 
-    const fields = await db('organization_fields').where({ organization_id: org.id });
+    const fields = await db('organization_fields')
+      .where({ organization_id: org.id })
+      .orderBy('created_at', 'asc');
     const fieldIds = fields.map(f => f.id);
-    const options = fieldIds.length > 0 ? await db('organization_field_options').whereIn('field_id', fieldIds).orderBy('display_order', 'asc') : [];
+    const options = fieldIds.length > 0
+      ? await db('organization_field_options').whereIn('field_id', fieldIds).orderBy('display_order', 'asc')
+      : [];
 
     return {
       _id: org.id,
@@ -650,15 +651,19 @@ export const pgAdapter = {
     const db = getKnex();
     const [org] = await db('organizations').insert({
       slug: orgDoc.slug || orgDoc.id,
-      name: orgDoc.name
+      name: orgDoc.name,
+      enabled_fields: JSON.stringify(orgDoc.enabledFields || {})
     }).onConflict('slug').ignore().returning('*');
 
     const createdOrgId = org?.id || orgDoc.slug;
 
-    // Snapshot inherit statuses from system_default
     if (createdOrgId && createdOrgId !== 'system_default') {
-      const defaultStatuses = await this.getStatuses('system_default');
-      await this.saveStatuses(defaultStatuses, createdOrgId);
+      try {
+        const defaultStatuses = await this.getStatuses('system_default');
+        await this.saveStatuses(defaultStatuses, createdOrgId);
+      } catch {
+        // Keep organization creation resilient if system_default statuses are not yet seeded
+      }
     }
 
     return this.findOrganizationById(createdOrgId);
@@ -679,6 +684,16 @@ export const pgAdapter = {
     }
 
     if (dynamicFields && Array.isArray(dynamicFields)) {
+      const keepNames = dynamicFields.map(f => f.name).filter(Boolean);
+      if (keepNames.length === 0) {
+        await db('organization_fields').where({ organization_id: org.id }).del();
+      } else {
+        await db('organization_fields')
+          .where({ organization_id: org.id })
+          .whereNotIn('name', keepNames)
+          .del();
+      }
+
       for (const f of dynamicFields) {
         const [field] = await db('organization_fields')
           .insert({
@@ -686,7 +701,7 @@ export const pgAdapter = {
             name: f.name,
             label: f.label || f.name,
             type: f.type || 'text',
-            default_value: f.defaultValue || '',
+            default_value: f.defaultValue === undefined || f.defaultValue === null ? '' : String(f.defaultValue),
             is_required: !!f.isRequired,
             display_location: f.displayLocation || 'table'
           })
@@ -694,7 +709,7 @@ export const pgAdapter = {
           .merge({
             label: f.label || f.name,
             type: f.type || 'text',
-            default_value: f.defaultValue || '',
+            default_value: f.defaultValue === undefined || f.defaultValue === null ? '' : String(f.defaultValue),
             is_required: !!f.isRequired,
             display_location: f.displayLocation || 'table'
           })
@@ -731,4 +746,3 @@ export const pgAdapter = {
     return { _id: 'stub', ...billDoc };
   }
 };
-

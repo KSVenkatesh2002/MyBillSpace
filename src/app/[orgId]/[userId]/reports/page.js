@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { RefreshCw, Download, Filter, Settings, Link as LinkIcon, CheckCircle, Search, LayoutDashboard, Copy, Check, FileText, Calendar, Eye, Settings2, CheckSquare, Square, ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react';
@@ -29,6 +29,25 @@ export default function ReportsPage() {
   const [copied, setCopied] = useState(false);
   const [activeAccordion, setActiveAccordion] = useState('filter');
 
+  useEffect(() => {
+    apiClient.checkAuth()
+      .then((auth) => {
+        if (!auth?.authenticated || !auth.user) {
+          router.push('/login');
+          return;
+        }
+        const matchesOrg = auth.user.orgId === orgId || (auth.user.orgSlug && auth.user.orgSlug === orgId);
+        if (auth.user.id !== userId || !matchesOrg) {
+          if (auth.user.orgId) {
+            router.push(`/${auth.user.orgId}/${auth.user.id}/reports`);
+          } else {
+            router.push('/');
+          }
+        }
+      })
+      .catch(() => router.push('/login'));
+  }, [orgId, userId, router]);
+
   // TanStack Query for Projects
   const { data: projectsData } = useQuery({
     queryKey: ['projects', orgId],
@@ -56,9 +75,8 @@ export default function ReportsPage() {
 
   const taskList = reportQueryData || [];
 
-  // Generate report text locally
-  useEffect(() => {
-    const { textBuffer, count } = generateReportText({
+  const { textBuffer: reportText } = useMemo(() => {
+    return generateReportText({
       taskList,
       excludedTaskIds,
       includeHours,
@@ -69,9 +87,6 @@ export default function ReportsPage() {
       startDate,
       endDate
     });
-
-    setReportText(textBuffer);
-    setTasksCount(count);
   }, [taskList, excludedTaskIds, includeHours, includeHistory, includeClickUp, includeTotals, selectedProject, startDate, endDate]);
 
   useEffect(() => {

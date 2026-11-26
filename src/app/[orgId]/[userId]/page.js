@@ -1,13 +1,12 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
-import Link from 'next/link';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useSelector, useDispatch } from 'react-redux';
-import { Zap, LayoutGrid, List, FileText, Plus } from 'lucide-react';
+import { Zap, LayoutGrid, List, Plus, Search, X } from 'lucide-react';
 
 // Import Redux Actions & Thunks
-import { checkAuth, logout } from '@/lib/store/authSlice';
+import { checkAuth } from '@/lib/store/authSlice';
 import { fetchOrgConfig } from '@/lib/store/orgSlice';
 import {
   fetchTasks,
@@ -16,6 +15,7 @@ import {
   setFilterProject,
   setFilterTimeframe,
   setCustomFilters,
+  setSearchQuery,
   setActiveHistoryTask,
   deleteTask,
   createTask,
@@ -36,6 +36,62 @@ import EditLogModal from '@/components/EditLogModal';
 import TaskListView from '@/components/TaskListView';
 import { CONFIG } from '@/lib/config';
 import { apiClient } from '@/lib/apiClient';
+import {
+  parseLocalDate,
+  formatLocalDate,
+  getWeekStartDate,
+  getWeekEndDate,
+  normalizeWeekStartDay,
+  matchesTaskSearch,
+} from '@/lib/utils/weekUtils';
+
+function buildFlattenedTasks(tasks, currentWeekStart, searchInput, searchAllWeeks) {
+  const list = [];
+  tasks.forEach((task) => {
+    const entryCount = task.timeEntries?.length || 0;
+    if (task.timeEntries && task.timeEntries.length > 0) {
+      task.timeEntries.forEach((te) => {
+        const teId = te._id || te.id;
+        list.push({
+          ...task,
+          _id: `${task._id}::${teId}`,
+          _originalId: task._id,
+          _entryId: teId,
+          _entryCount: entryCount,
+          workDate: te.date,
+          bill: {
+            allocatedHours: te.allocatedHours || 0,
+            billedHours: te.billedHours || 0,
+            actualHours: te.actualHours || 0,
+          },
+        });
+      });
+    } else {
+      list.push({ ...task, _originalId: task._id, _entryId: null, _entryCount: 0 });
+    }
+  });
+
+  const weekStart = new Date(currentWeekStart);
+  weekStart.setHours(0, 0, 0, 0);
+  const weekEnd = getWeekEndDate(weekStart);
+
+  const trimmedSearch = searchInput.trim();
+  const isSearchingAll = searchAllWeeks && Boolean(trimmedSearch);
+
+  const filteredList = list.filter((t) => {
+    if (!isSearchingAll) {
+      const d = parseLocalDate(t.workDate || t.createdAt);
+      if (!d || d < weekStart || d > weekEnd) return false;
+    }
+    if (trimmedSearch && !matchesTaskSearch(t, trimmedSearch)) {
+      return false;
+    }
+    return true;
+  });
+
+  filteredList.sort((a, b) => new Date(b.workDate || b.createdAt) - new Date(a.workDate || a.createdAt));
+  return filteredList;
+}
 
 export default function UserDashboard() {
   const { userId, orgId } = useParams();
@@ -43,7 +99,6 @@ export default function UserDashboard() {
   const searchParams = useSearchParams();
   const dispatch = useDispatch();
 
-  // Select states from Redux store
   const { currentUser } = useSelector((state) => state.auth);
   const { dynamicFields, enabledFields } = useSelector((state) => state.org);
   const {
@@ -58,28 +113,13 @@ export default function UserDashboard() {
     filterProject,
     filterTimeframe,
     customFilters,
+    searchQuery,
     activeHistoryTask
   } = useSelector((state) => state.tasks);
 
-  // Local UI states (viewMode, modals, toast)
-  const parseLocalDate = (dateStr) => {
-    if (!dateStr) return null;
-    if (dateStr instanceof Date) return dateStr;
-    const parts = String(dateStr).split('T')[0].split('-').map(Number);
-    if (parts.length === 3 && !isNaN(parts[0]) && !isNaN(parts[1]) && !isNaN(parts[2])) {
-      return new Date(parts[0], parts[1] - 1, parts[2], 0, 0, 0, 0);
-    }
-    const d = new Date(dateStr);
-    return isNaN(d.getTime()) ? null : d;
-  };
-
-  const formatLocalDate = (date) => {
-    const d = new Date(date);
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  };
+  const weekStartDay = normalizeWeekStartDay(enabledFields?.weekStartDay);
+  const hasExplicitWeekParamRef = useRef(Boolean(searchParams.get('weekStart')));
+  const [orgConfigReady, setOrgConfigReady] = useState(false);
 
   const [currentWeekStart, setCurrentWeekStart] = useState(() => {
     const weekStartParam = searchParams.get('weekStart');
@@ -87,22 +127,29 @@ export default function UserDashboard() {
       const parsed = parseLocalDate(weekStartParam);
       if (parsed) return parsed;
     }
-    const d = new Date();
-    d.setDate(d.getDate() - d.getDay()); // Sunday
-    d.setHours(0, 0, 0, 0);
-    return d;
+    return getWeekStartDate(new Date(), weekStartDay);
   });
 
+  // Snap initial weekStart to org's configured weekStartDay once orgConfig finishes loading
   useEffect(() => {
+    if (orgConfigReady && !hasExplicitWeekParamRef.current) {
+      setCurrentWeekStart(getWeekStartDate(new Date(), weekStartDay));
+    }
+  }, [orgConfigReady, weekStartDay]);
+
+  useEffect(() => {
+    if (!orgConfigReady) return;
     const dStr = formatLocalDate(currentWeekStart);
     const newParams = new URLSearchParams(searchParams);
     if (newParams.get('weekStart') !== dStr) {
       newParams.set('weekStart', dStr);
       router.replace(`/${orgId}/${userId}?${newParams.toString()}`, { scroll: false });
     }
-  }, [currentWeekStart, searchParams, orgId, userId, router]);
+  }, [orgConfigReady, currentWeekStart, searchParams, orgId, userId, router]);
 
   const [viewMode, setViewMode] = useState('table');
+  const [searchInput, setSearchInput] = useState('');
+  const [searchAllWeeks, setSearchAllWeeks] = useState(false);
   const [showTaskModal, setShowTaskModal] = useState(false);
   const [showLogTimeModal, setShowLogTimeModal] = useState(false);
   const [showEditLogModal, setShowEditLogModal] = useState(false);
@@ -123,8 +170,17 @@ export default function UserDashboard() {
   const [orgStatuses, setOrgStatuses] = useState([]);
   const [toastMessage, setToastMessage] = useState('');
 
+  // Debounce search input into Redux searchQuery
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      dispatch(setSearchQuery(searchInput.trim()));
+      if (!searchInput.trim()) {
+        setSearchAllWeeks(false);
+      }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchInput, dispatch]);
 
-  // Check auth
   const handleCheckAuth = async () => {
     if (userId === 'undefined' || orgId === 'undefined') {
       router.push('/');
@@ -134,7 +190,8 @@ export default function UserDashboard() {
     try {
       const user = await dispatch(checkAuth()).unwrap();
       if (user) {
-        if (user.id !== userId || user.orgId !== orgId) {
+        const matchesOrg = user.orgId === orgId || (user.orgSlug && user.orgSlug === orgId);
+        if (user.id !== userId || !matchesOrg) {
           if (user.role !== 'superAdmin' && !user.orgId) {
             alert('Your account is not linked to any organization. Please contact an administrator.');
             return;
@@ -150,59 +207,65 @@ export default function UserDashboard() {
     }
   };
 
-  // Fetch paginated tasks
   const handleFetchTasks = (pageNum, reset = false) => {
     dispatch(fetchTasks({ pageNum, reset }));
   };
 
   const handleFetchOrgConfig = async () => {
     try {
-      const orgData = await dispatch(fetchOrgConfig()).unwrap();
-      if (orgData) {
-        const fields = orgData.dynamicFields || [];
-
-        // Seed default filter values from organization config
-        const sourceField = fields.find(f => f.name === 'source');
-        if (sourceField?.defaultValue && dynamicFields.length === 0) {
-          dispatch(setFilterSource(sourceField.defaultValue));
-        }
-
-        const typeField = fields.find(f => f.name === 'typeOfWork');
-        if (typeField?.defaultValue && dynamicFields.length === 0) {
-          dispatch(setFilterType(typeField.defaultValue));
-        }
-
-        const projectField = fields.find(f => f.name === 'project');
-        if (projectField?.defaultValue && dynamicFields.length === 0) {
-          dispatch(setFilterProject(projectField.defaultValue));
-        }
-
-        const initialCustomFilters = {};
-        if (Object.keys(initialCustomFilters).length > 0) {
-          dispatch(setCustomFilters(initialCustomFilters));
-        }
-      }
+      await dispatch(fetchOrgConfig()).unwrap();
     } catch (err) {
       console.error('Failed to load organization config:', err);
+    } finally {
+      setOrgConfigReady(true);
     }
   };
 
   useEffect(() => {
     handleCheckAuth();
     handleFetchOrgConfig();
-    dispatch(setFilterProject('all')); // Reset project filter when entering dashboard
+    apiClient.getStatuses()
+      .then((res) => {
+        if (res.success && Array.isArray(res.statuses)) {
+          setOrgStatuses(res.statuses);
+        }
+      })
+      .catch((err) => console.error(err));
+
+    // Reset filters to 'all' on dashboard mount so UI and Redux are always in sync
+    dispatch(setFilterSource('all'));
+    dispatch(setFilterType('all'));
+    dispatch(setFilterProject('all'));
+    dispatch(setFilterTimeframe('all'));
+    dispatch(setSearchQuery(''));
+
     if (typeof window !== 'undefined' && window.innerWidth < 768) {
       setTimeout(() => setViewMode('cards'), 0);
     }
   }, []);
 
-  // Reload tasks when filters change
+  // Reload tasks when filters, search, or week bounds change
   useEffect(() => {
-    const startIso = new Date(currentWeekStart).toISOString();
-    const end = new Date(currentWeekStart);
-    end.setDate(end.getDate() + 6);
-    end.setHours(23, 59, 59, 999);
-    const endIso = end.toISOString();
+    if (!orgConfigReady) return;
+
+    const isSearchingAll = searchAllWeeks && Boolean(searchQuery);
+    if (isSearchingAll) {
+      if (customFilters.startDate || customFilters.endDate) {
+        const nextFilters = { ...customFilters };
+        delete nextFilters.startDate;
+        delete nextFilters.endDate;
+        dispatch(setCustomFilters(nextFilters));
+      } else {
+        handleFetchTasks(1, true);
+      }
+      return;
+    }
+
+    const startLocal = new Date(currentWeekStart);
+    startLocal.setHours(0, 0, 0, 0);
+    const endLocal = getWeekEndDate(startLocal);
+    const startIso = startLocal.toISOString();
+    const endIso = endLocal.toISOString();
 
     if (customFilters.startDate !== startIso || customFilters.endDate !== endIso) {
       dispatch(setCustomFilters({
@@ -213,9 +276,11 @@ export default function UserDashboard() {
     } else {
       handleFetchTasks(1, true);
     }
-  }, [filterSource, filterType, filterProject, filterTimeframe, customFilters, currentWeekStart]);
+  }, [orgConfigReady, filterSource, filterType, filterProject, filterTimeframe, customFilters, searchQuery, searchAllWeeks, currentWeekStart]);
 
   const handlePrevWeek = () => {
+    hasExplicitWeekParamRef.current = true;
+    setSearchAllWeeks(false);
     dispatch(setFilterTimeframe('all'));
     setCurrentWeekStart(prev => {
       const d = new Date(prev);
@@ -225,6 +290,8 @@ export default function UserDashboard() {
   };
 
   const handleNextWeek = () => {
+    hasExplicitWeekParamRef.current = true;
+    setSearchAllWeeks(false);
     dispatch(setFilterTimeframe('all'));
     setCurrentWeekStart(prev => {
       const d = new Date(prev);
@@ -233,7 +300,6 @@ export default function UserDashboard() {
     });
   };
 
-  // Load next page on scroll reach end
   const handleScroll = () => {
     if (
       window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 100 &&
@@ -250,14 +316,6 @@ export default function UserDashboard() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, [hasMore, loading, page]);
 
-  // Handle Logout
-  const handleLogout = async () => {
-    await dispatch(logout()).unwrap();
-    triggerToast('Logged out successfully');
-    router.push('/');
-  };
-
-  // Quick Status change directly from the desktop list
   const handleQuickStatusChange = async (taskId, newStatus) => {
     try {
       const data = await dispatch(updateTask({ taskId, updateData: { status: newStatus } })).unwrap();
@@ -269,16 +327,15 @@ export default function UserDashboard() {
     }
   };
 
-  // Handle Save (Create or Edit Mode)
   const handleSaveTask = async (e) => {
     e.preventDefault();
     const projectVal = taskForm.dynamicValues?.project || taskForm.project;
     if (!taskForm.name) {
-      alert("Please enter a task name.");
+      alert('Please enter a task name.');
       return;
     }
     if (!projectVal) {
-      alert("Please select a project.");
+      alert('Please select a project.');
       return;
     }
 
@@ -304,19 +361,17 @@ export default function UserDashboard() {
       let data;
       if (editingTask) {
         const targetTaskId = editingTask._originalId || editingTask._id;
-        
+
         if (editingTask._entryId) {
-          // If editing a specific time entry log, update the log hours first!
           await apiClient.updateTimeEntry(targetTaskId, editingTask._entryId, {
             date: taskForm.workDate,
             allocatedHours: parseFloat(taskForm.allocatedHours || 0),
             billedHours: parseFloat(taskForm.billedHours || 0),
             actualHours: parseFloat(taskForm.actualHours || 0)
           });
-          // Remove 'bill' from payload so we don't overwrite the task summary
           delete payload.bill;
         }
-        
+
         data = await dispatch(updateTask({ taskId: targetTaskId, updateData: payload })).unwrap();
       } else {
         data = await dispatch(createTask(payload)).unwrap();
@@ -368,7 +423,7 @@ export default function UserDashboard() {
         setShowEditLogModal(false);
         setEditingLogEntry(null);
         triggerToast('Log entry details updated successfully!');
-        handleFetchTasks(page, true);
+        handleFetchTasks(1, true);
       } else {
         alert(res.error || 'Failed to update log details.');
       }
@@ -406,7 +461,6 @@ export default function UserDashboard() {
       return;
     }
 
-    // Otherwise, edit parent task metadata
     setEditingTask(originalTask);
     const newForm = {
       name: originalTask.name,
@@ -444,7 +498,7 @@ export default function UserDashboard() {
       const res = await apiClient.deleteTimeEntry(taskId, entryId);
       if (res.success) {
         triggerToast('Log entry deleted');
-        handleFetchTasks(page, true);
+        handleFetchTasks(1, true);
       } else {
         alert(res.error || 'Failed to delete log entry');
       }
@@ -453,17 +507,25 @@ export default function UserDashboard() {
     }
   };
 
+  const uniqueProjects = useMemo(() => {
+    return Array.from(new Set(tasks.map(t => t.project))).filter(Boolean);
+  }, [tasks]);
+
+  // Flatten tasks by time entries and apply week bounds + instant client search filter
+  const flattenedTasks = useMemo(
+    () => buildFlattenedTasks(tasks, currentWeekStart, searchInput, searchAllWeeks),
+    [tasks, currentWeekStart, searchInput, searchAllWeeks]
+  );
+
   const handleSmartDelete = (id) => {
     const task = flattenedTasks.find(t => t._id === id);
     const taskId = task?._originalId || (typeof id === 'string' && id.includes('::') ? id.split('::')[0] : id);
     const entryId = task?._entryId || (typeof id === 'string' && id.includes('::') ? id.split('::')[1] : null);
 
-    // If deleting a specific time log from a task with multiple logs, delete only that log entry
     if (task && entryId && (task._entryCount > 1)) {
       return handleDeleteTimeEntry(taskId, entryId);
     }
 
-    // Otherwise, delete the task
     return handleDeleteTask(taskId);
   };
 
@@ -471,65 +533,6 @@ export default function UserDashboard() {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(''), 3500);
   };
-
-  const handleOpenReportModal = (tf = 'all', proj = 'all') => {
-    setReportModalTimeframe(tf);
-    setReportModalProject(proj);
-    setReportModalOpen(true);
-  };
-
-  // Generate Copy Text for a Specific Project
-  const handleCopyProjectDetails = (projectName) => {
-    handleOpenReportModal('all', projectName);
-  };
-
-  // Memoized derived calculations for unique projects
-  const uniqueProjects = useMemo(() => {
-    return Array.from(new Set(tasks.map(t => t.project))).filter(Boolean);
-  }, [tasks]);
-
-  // Flatten tasks by time entries to show duplicate rows for multi-day tasks
-  const flattenedTasks = useMemo(() => {
-    const list = [];
-    tasks.forEach(task => {
-      const entryCount = task.timeEntries?.length || 0;
-      if (task.timeEntries && task.timeEntries.length > 0) {
-        task.timeEntries.forEach(te => {
-          const teId = te._id || te.id;
-          list.push({
-            ...task,
-            _id: `${task._id}::${teId}`,
-            _originalId: task._id,
-            _entryId: teId,
-            _entryCount: entryCount,
-            workDate: te.date,
-            bill: {
-              allocatedHours: te.allocatedHours || 0,
-              billedHours: te.billedHours || 0,
-              actualHours: te.actualHours || 0
-            }
-          });
-        });
-      } else {
-        list.push({ ...task, _originalId: task._id, _entryId: null, _entryCount: 0 });
-      }
-    });
-    // Filter strictly by the current week bounds
-    const weekStart = new Date(currentWeekStart);
-    weekStart.setHours(0, 0, 0, 0);
-    const weekEnd = new Date(weekStart);
-    weekEnd.setDate(weekEnd.getDate() + 6);
-    weekEnd.setHours(23, 59, 59, 999);
-
-    const filteredList = list.filter(t => {
-      const d = new Date(t.workDate || t.createdAt);
-      return d >= weekStart && d <= weekEnd;
-    });
-
-    // Sort chronologically by date
-    filteredList.sort((a, b) => new Date(b.workDate || b.createdAt) - new Date(a.workDate || a.createdAt));
-    return filteredList;
-  }, [tasks, currentWeekStart]);
 
   const handleAddNewTask = () => {
     setEditingTask(null);
@@ -570,7 +573,7 @@ export default function UserDashboard() {
                 Welcome back, {currentUser?.name?.split(' ')[0] || 'User'}
               </h1>
               <p className="text-sm text-zinc-400 mt-1">
-                Here's what's happening with your projects today.
+                Here&apos;s what&apos;s happening with your projects today.
               </p>
             </div>
             <div className="flex items-center gap-3">
@@ -589,6 +592,49 @@ export default function UserDashboard() {
             </div>
           </div>
         )}
+
+        {/* Dashboard Task Search Bar */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 bg-[#0b0b0b] border border-zinc-800/80 rounded-2xl p-3 shadow-lg">
+          <div className="relative flex-1 flex items-center">
+            <Search className="w-4 h-4 text-zinc-500 absolute left-3.5 pointer-events-none" />
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search tasks by name, ClickUp link/ID, or project..."
+              className="w-full bg-black border border-zinc-800 rounded-xl pl-10 pr-9 py-2.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-orange-500 transition"
+            />
+            {searchInput && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchInput('');
+                  setSearchAllWeeks(false);
+                }}
+                className="absolute right-3 text-zinc-500 hover:text-white p-0.5"
+                title="Clear search"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+          {searchInput.trim() && (
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setSearchAllWeeks(prev => !prev)}
+                className={`px-3.5 py-2.5 rounded-xl text-xs font-bold border transition ${
+                  searchAllWeeks
+                    ? 'bg-orange-600 text-white border-orange-500 shadow shadow-orange-600/20'
+                    : 'bg-zinc-900 text-zinc-300 border-zinc-800 hover:bg-zinc-800 hover:text-white'
+                }`}
+                title="Toggle searching across all weeks vs current week"
+              >
+                {searchAllWeeks ? 'Searching: All Weeks' : 'This Week Only (Search All)'}
+              </button>
+            </div>
+          )}
+        </div>
 
         {/* Dashboard Metrics Bar (Legacy) */}
         {!CONFIG.USE_NEW_UI && (
@@ -628,9 +674,9 @@ export default function UserDashboard() {
             openEditModal={openEditModal}
             openTimeModal={() => setShowLogTimeModal(true)}
             statusColors={enabledFields?.statusColors || {}}
+            enabledFields={enabledFields}
             viewMode={viewMode === 'table' ? 'list' : viewMode}
             setViewMode={(val) => setViewMode(val === 'list' ? 'table' : val)}
-            // Props for TaskCards rendering inside TaskListView
             loading={loading && flattenedTasks.length === 0}
             handleQuickStatusChange={(id, status) => {
               const task = flattenedTasks.find(t => t._id === id);
@@ -640,6 +686,7 @@ export default function UserDashboard() {
             deleteTask={handleSmartDelete}
             dynamicFields={dynamicFields}
             currentWeekStart={currentWeekStart}
+            weekStartDay={weekStartDay}
             onPrevWeek={handlePrevWeek}
             onNextWeek={handleNextWeek}
           />
@@ -687,7 +734,6 @@ export default function UserDashboard() {
               </div>
             </div>
 
-            {/* Task Data Display */}
             {viewMode === 'table' ? (
               <TaskTable
                 loading={loading && flattenedTasks.length === 0}
@@ -701,6 +747,7 @@ export default function UserDashboard() {
                 deleteTask={handleSmartDelete}
                 dynamicFields={dynamicFields}
                 statusColors={enabledFields?.statusColors || {}}
+                weekStartDay={weekStartDay}
               />
             ) : (
               <TaskCards
@@ -715,6 +762,7 @@ export default function UserDashboard() {
                 deleteTask={handleSmartDelete}
                 dynamicFields={dynamicFields}
                 statusColors={enabledFields?.statusColors || {}}
+                weekStartDay={weekStartDay}
               />
             )}
           </>
@@ -761,8 +809,6 @@ export default function UserDashboard() {
         saving={isSubmitting}
         statuses={orgStatuses}
       />
-
-
 
       {/* History Audit Log Modal */}
       <AuditLogModal

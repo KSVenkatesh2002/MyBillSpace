@@ -2,21 +2,21 @@
 
 import { useMemo } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
+import { RotateCcw } from 'lucide-react';
 import FilterToggle from './FilterToggle';
 import Select from './Select';
-import Toggle from './Toggle';
 import {
   setFilterSource,
   setFilterType,
   setFilterProject,
   setFilterTimeframe,
-  updateCustomFilter
+  updateCustomFilter,
+  resetFilters
 } from '@/lib/store/taskSlice';
 
 export default function FilterControls(props) {
   const dispatch = useDispatch();
 
-  // Select state from Redux store with fallback to props if passed
   const storeDynamicFields = useSelector((state) => state.org.dynamicFields);
   const storeTasks = useSelector((state) => state.tasks.tasks);
   const storeFilterSource = useSelector((state) => state.tasks.filterSource);
@@ -33,16 +33,6 @@ export default function FilterControls(props) {
   const customFilters = props.customFilters || storeCustomFilters || {};
   const tasksLength = props.tasksLength ?? storeTasks.length;
 
-  const handleSourceChange = (val) => {
-    if (props.setFilterSource) props.setFilterSource(val);
-    else dispatch(setFilterSource(val));
-  };
-
-  const handleTypeChange = (val) => {
-    if (props.setFilterType) props.setFilterType(val);
-    else dispatch(setFilterType(val));
-  };
-
   const handleProjectChange = (val) => {
     if (props.setFilterProject) props.setFilterProject(val);
     else dispatch(setFilterProject(val));
@@ -58,34 +48,12 @@ export default function FilterControls(props) {
       props.setCustomFilters((prev) => ({ ...prev, [key]: val }));
     } else {
       dispatch(updateCustomFilter({ key, value: val }));
+      if (key === 'source') dispatch(setFilterSource(val || 'all'));
+      if (key === 'typeOfWork') dispatch(setFilterType(val || 'all'));
     }
   };
 
-  const sourceField = dynamicFields.find((f) => f.name === 'source');
-  const typeOfWorkField = dynamicFields.find((f) => f.name === 'typeOfWork');
   const projectField = dynamicFields.find((f) => f.name === 'project');
-
-  const sourceOptions = useMemo(() => {
-    if (!sourceField) return [];
-    return [
-      { id: 'all', label: 'All' },
-      ...(sourceField.options || []).map((opt) => ({
-        id: opt,
-        label: opt.charAt(0).toUpperCase() + opt.slice(1)
-      }))
-    ];
-  }, [sourceField]);
-
-  const workTypeOptions = useMemo(() => {
-    if (!typeOfWorkField) return [];
-    return [
-      { id: 'all', label: 'All' },
-      ...(typeOfWorkField.options || []).map((opt) => ({
-        id: opt,
-        label: opt.charAt(0).toUpperCase() + opt.slice(1)
-      }))
-    ];
-  }, [typeOfWorkField]);
 
   const projectOptions = useMemo(() => {
     const opts = new Set(props.uniqueProjects || storeTasks.map((t) => t.project).filter(Boolean));
@@ -94,6 +62,16 @@ export default function FilterControls(props) {
     }
     return Array.from(opts);
   }, [props.uniqueProjects, storeTasks, projectField]);
+
+  const hasActiveSidebarFilters = useMemo(() => {
+    if (filterProject && filterProject !== 'all') return true;
+    if (filterTimeframe && filterTimeframe !== 'all') return true;
+    if (filterSource && filterSource !== 'all') return true;
+    if (filterType && filterType !== 'all') return true;
+    return Object.entries(customFilters || {}).some(
+      ([k, v]) => k !== 'startDate' && k !== 'endDate' && v && v !== 'all'
+    );
+  }, [filterProject, filterTimeframe, filterSource, filterType, customFilters]);
 
   return (
     <div className={`${props.isSidebar ? 'flex flex-col gap-4' : 'bg-[#0b0b0b] p-4 rounded-2xl border border-zinc-800/80 mb-6 flex flex-wrap items-center justify-between gap-4'} transition-opacity ${props.loading ? 'opacity-50 pointer-events-none' : 'opacity-100'}`}>
@@ -212,9 +190,14 @@ export default function FilterControls(props) {
         </div>
       )}
 
-      {props.isSidebar && (
-        <button className="mt-2 w-full flex items-center justify-center gap-2 text-[11px] font-bold text-zinc-400 bg-zinc-900/50 border border-zinc-800/80 hover:bg-zinc-800 hover:text-white px-3 py-2 rounded-xl transition">
-          + Create Filter
+      {props.isSidebar && hasActiveSidebarFilters && (
+        <button
+          type="button"
+          onClick={() => dispatch(resetFilters())}
+          className="mt-2 w-full flex items-center justify-center gap-2 text-[11px] font-bold text-orange-400 bg-orange-500/10 border border-orange-500/20 hover:bg-orange-500/20 hover:text-orange-300 px-3 py-2 rounded-xl transition"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+          Reset Filters
         </button>
       )}
     </div>

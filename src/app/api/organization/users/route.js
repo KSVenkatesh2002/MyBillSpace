@@ -79,12 +79,13 @@ export async function POST(request) {
       return NextResponse.json({ success: false, error: 'Email already registered.' }, { status: 400 });
     }
 
+    const safeRole = role === 'admin' ? 'admin' : 'user';
     const hashedPassword = await hashPassword(password);
     const newUser = await dbService.createUser({
       name,
       email: email.toLowerCase(),
       password: hashedPassword,
-      role: role || 'user',
+      role: safeRole,
       organization: authOrgId,
       createdAt: new Date()
     });

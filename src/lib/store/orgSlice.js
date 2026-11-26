@@ -33,6 +33,7 @@ export const DEFAULT_ENABLED_FIELDS = {
   actualHours: true,
   project: true,
   clickupId: true,
+  weekStartDay: 0,
   statusColors: CONFIG.DEFAULT_STATUS_COLORS
 };
 
@@ -74,7 +75,10 @@ const orgSlice = createSlice({
         state.loading = false;
         state.organization = action.payload;
         state.dynamicFields = action.payload?.dynamicFields || [];
-        state.enabledFields = action.payload?.enabledFields || DEFAULT_ENABLED_FIELDS;
+        state.enabledFields = {
+          ...DEFAULT_ENABLED_FIELDS,
+          ...(action.payload?.enabledFields || {})
+        };
       })
       .addCase(fetchOrgConfig.rejected, (state, action) => {
         state.loading = false;
@@ -87,10 +91,13 @@ const orgSlice = createSlice({
       .addCase(updateOrgConfig.fulfilled, (state, action) => {
         state.loading = false;
         state.dynamicFields = action.payload.dynamicFields || [];
-        state.enabledFields = action.payload.enabledFields || DEFAULT_ENABLED_FIELDS;
+        state.enabledFields = {
+          ...DEFAULT_ENABLED_FIELDS,
+          ...(action.payload.enabledFields || {})
+        };
         if (state.organization) {
           state.organization.dynamicFields = action.payload.dynamicFields || [];
-          state.organization.enabledFields = action.payload.enabledFields || DEFAULT_ENABLED_FIELDS;
+          state.organization.enabledFields = state.enabledFields;
         }
       })
       .addCase(updateOrgConfig.rejected, (state, action) => {

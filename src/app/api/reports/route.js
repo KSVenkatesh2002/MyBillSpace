@@ -5,8 +5,17 @@ import { getAuthUser } from '@/lib/auth';
 export async function GET(request) {
   try {
     const user = await getAuthUser();
+    if (!user || !user.email) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const dbUser = await dbService.findUserByEmail(user.email);
+    if (!dbUser || dbUser.isDeleted) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+
     const { searchParams } = new URL(request.url);
-    const timeframe = searchParams.get('timeframe') || 'all'; // 'all', '1w', '1m', 'custom'
+    const timeframe = searchParams.get('timeframe') || 'all';
     const project = searchParams.get('project');
     const startDateParam = searchParams.get('startDate');
     const endDateParam = searchParams.get('endDate');
@@ -14,19 +23,15 @@ export async function GET(request) {
     const excludedIdsStr = searchParams.get('excludedIds') || '';
     const excludedIds = new Set(excludedIdsStr.split(',').filter(Boolean));
 
-    // Content inclusion toggles
     const includeHours = searchParams.get('includeHours') !== 'false';
     const includeHistory = searchParams.get('includeHistory') !== 'false';
     const includeClickUp = searchParams.get('includeClickUp') !== 'false';
-    const includeMeta = searchParams.get('includeMeta') !== 'false';
     const includeTotals = searchParams.get('includeTotals') !== 'false';
 
-    const query = {};
-    if (user && (user.userId || user.id)) {
-      query.userId = user.userId || user.id;
-    }
+    const query = {
+      userId: dbUser._id?.toString() || user.userId || user.id,
+    };
 
-    const now = new Date();
     let minDate = null;
     let maxDate = null;
 
@@ -41,9 +46,8 @@ export async function GET(request) {
     }
 
     const result = await dbService.findTasks(query, { limit: 1000 });
-    let rawTasks = result.tasks || [];
+    const rawTasks = result.tasks || [];
 
-    // Flatten tasks by date of work entry
     const dailyEntries = [];
     rawTasks.forEach(t => {
       if (t.timeEntries && t.timeEntries.length > 0) {
@@ -72,7 +76,6 @@ export async function GET(request) {
           }
         });
       } else {
-        // Fallback for tasks with no timeEntries array
         const taskDate = new Date(t.workDate || t.createdAt);
         let inRange = true;
         if (minDate && taskDate < minDate) inRange = false;
@@ -99,13 +102,10 @@ export async function GET(request) {
       }
     });
 
-    // Sort entries chronologically by workDate
     dailyEntries.sort((a, b) => new Date(b.workDate) - new Date(a.workDate));
 
-    // Filter for text report generation
     const filteredEntries = dailyEntries.filter(e => !excludedIds.has(e.uniqueId));
 
-    // Title formatting
     let title = 'SUMMARY REPORT';
     if (project && project !== 'all') {
       title = `PROJECT REPORT: ${project.toUpperCase()}`;

@@ -11,8 +11,8 @@ export default function RootTaskCreateRedirect() {
     async function checkAndRedirect() {
       try {
         const data = await apiClient.checkAuth();
-        if (data.authenticated && data.user?.username) {
-          router.replace(`/${data.user.id}/task-create`);
+        if (data.authenticated && data.user?.id && data.user?.orgId) {
+          router.replace(`/${data.user.orgId}/${data.user.id}/task-create`);
         } else {
           router.replace('/login?redirect=/task-create');
         }

@@ -13,6 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { apiClient } from "@/lib/apiClient";
+import { getWeekRange, parseClickupInfo } from "@/lib/utils/weekUtils";
 import Loader from "./Loader";
 
 const getRelativeTimeGroup = (dateString) => {
@@ -48,27 +49,6 @@ const getRelativeTimeGroup = (dateString) => {
   });
 };
 
-const getWeekRange = (dateString) => {
-  if (!dateString) return null;
-  const d = new Date(dateString);
-  const day = d.getDay();
-
-  const start = new Date(d);
-  start.setDate(d.getDate() - day);
-
-  const end = new Date(d);
-  end.setDate(d.getDate() + (6 - day));
-
-  const formatDate = (date) =>
-    date.toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-
-  return `${formatDate(start)} - ${formatDate(end)}`;
-};
-
 export default function TaskCards({
   loading,
   tasks,
@@ -78,6 +58,7 @@ export default function TaskCards({
   dynamicFields = [],
   disableGrouping = false,
   statusColors = {},
+  weekStartDay = 0,
 }) {
   const params = useParams();
   const userId = params?.userId || "admin";
@@ -145,7 +126,7 @@ export default function TaskCards({
   tasks.forEach((t) => {
     const dateStr = t.workDate || t.createdAt;
     const dateGrp = getRelativeTimeGroup(dateStr);
-    const weekGrp = getWeekRange(dateStr);
+    const weekGrp = getWeekRange(dateStr, weekStartDay);
 
     if (!dateTotals[dateGrp])
       dateTotals[dateGrp] = { alloc: 0, bill: 0, act: 0 };
@@ -186,31 +167,20 @@ export default function TaskCards({
           {tasks.map((task, index) => {
             const taskDate = task.workDate || task.createdAt;
             const currentGroup = getRelativeTimeGroup(taskDate);
-            const currentWeek = getWeekRange(taskDate);
+            const currentWeek = getWeekRange(taskDate, weekStartDay);
 
             const prevTask = index > 0 ? tasks[index - 1] : null;
             const prevDate = prevTask
               ? prevTask.workDate || prevTask.createdAt
               : null;
             const prevGroup = prevDate ? getRelativeTimeGroup(prevDate) : null;
-            const prevWeek = prevDate ? getWeekRange(prevDate) : null;
+            const prevWeek = prevDate ? getWeekRange(prevDate, weekStartDay) : null;
 
             const showWeek = currentWeek && currentWeek !== prevWeek;
             const showSeparator = currentGroup !== prevGroup;
             const statusColor = getStatusColor(task.status);
 
-            const hasClickup = !!task.clickupId;
-            let clickupLabel = "";
-            let clickupUrl = "";
-            if (hasClickup) {
-              const idStr = task.clickupId.trim();
-              clickupLabel = idStr.includes("/")
-                ? idStr.split("/").filter(Boolean).pop()
-                : idStr;
-              clickupUrl = idStr.startsWith("http")
-                ? idStr
-                : `https://app.clickup.com/t/${idStr}`;
-            }
+            const { hasClickup, clickupLabel, clickupUrl } = parseClickupInfo(task.clickupId);
 
             return (
               <React.Fragment key={task._id}>

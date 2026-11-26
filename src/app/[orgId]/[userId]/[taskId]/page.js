@@ -79,11 +79,33 @@ export default function TaskDetailPage() {
   };
 
   useEffect(() => {
-    setTimeout(() => {
-      fetchTask();
-      fetchStatuses();
-    }, 0);
-  }, [taskId]);
+    let active = true;
+    async function init() {
+      try {
+        const auth = await apiClient.checkAuth();
+        if (!active) return;
+        if (!auth?.authenticated || !auth.user) {
+          router.push('/login');
+          return;
+        }
+        const matchesOrg = auth.user.orgId === orgId || (auth.user.orgSlug && auth.user.orgSlug === orgId);
+        if (auth.user.id !== userId || !matchesOrg) {
+          if (auth.user.orgId) {
+            router.push(`/${auth.user.orgId}/${auth.user.id}`);
+          } else {
+            router.push('/');
+          }
+          return;
+        }
+        fetchTask();
+        fetchStatuses();
+      } catch {
+        router.push('/login');
+      }
+    }
+    init();
+    return () => { active = false; };
+  }, [taskId, orgId, userId, router]);
 
   const triggerToast = (msg) => {
     setToastMessage(msg);

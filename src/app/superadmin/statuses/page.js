@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useAdmin } from "../layout";
+import { useAdmin } from "../SuperAdminShell";
 import { Plus, GripVertical } from "lucide-react";
 import { apiClient } from "@/lib/apiClient";
 import {
@@ -21,7 +21,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
-function SortableStatusItem({ id, status, index, onRemove, onRenam, isLast }) {
+function SortableStatusItem({ id, status, index, onRemove, onRename, isLast }) {
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState(status);
   const { attributes, listeners, setNodeRef, transform, transition } =

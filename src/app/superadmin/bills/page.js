@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useAdmin } from '../layout';
+import { useAdmin } from '../SuperAdminShell';
 import { Plus } from 'lucide-react';
 import { apiClient } from '@/lib/apiClient';
 

@@ -6,8 +6,13 @@ import { dbService } from '@/lib/db/dbService';
 export async function GET(request) {
   try {
     const user = await getAuthUser();
-    if (!user) {
-      return NextResponse.json({ success: true, tasks: [], message: 'Not logged in' });
+    if (!user || !user.email) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const dbUser = await dbService.findUserByEmail(user.email);
+    if (!dbUser || dbUser.isDeleted) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
 
     const { searchParams } = new URL(request.url);
@@ -21,12 +26,11 @@ export async function GET(request) {
     const page = searchParams.get('page') || '1';
     const limit = searchParams.get('limit') || '15';
 
-    const dbUser = await dbService.findUserByEmail(user.email);
     const userCtx = {
-      userId: user.userId || user.id,
-      orgId: dbUser?.organization?._id || dbUser?.organization?.id || user.orgId,
-      email: user.email,
-      role: user.role
+      userId: dbUser._id?.toString() || user.userId || user.id,
+      orgId: dbUser.organization?._id || dbUser.organization?.id || user.orgId,
+      email: dbUser.email,
+      role: dbUser.role || user.role
     };
 
     const result = await taskService.getTasks(
@@ -44,15 +48,20 @@ export async function GET(request) {
 export async function POST(request) {
   try {
     const user = await getAuthUser();
-    if (!user) {
+    if (!user || !user.email) {
       return NextResponse.json({ success: false, error: 'Unauthorized login required' }, { status: 401 });
+    }
+
+    const dbUser = await dbService.findUserByEmail(user.email);
+    if (!dbUser || dbUser.isDeleted) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
 
     const body = await request.json();
     const result = await taskService.createTask(
-      user.userId,
-      user.email,
-      user.name,
+      dbUser._id?.toString() || user.userId,
+      dbUser.email,
+      dbUser.name || user.name,
       body
     );
 

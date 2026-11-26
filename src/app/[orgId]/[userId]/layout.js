@@ -1,10 +1,14 @@
 import Header from '@/components/Header';
 import Sidebar from '@/components/Sidebar';
 import { CONFIG } from '@/lib/config';
+import { requireWorkspaceAccess } from '@/lib/dal';
 
 export const dynamic = 'force-dynamic';
 
-export default function UserLayout({ children, taskModal }) {
+export default async function UserLayout({ children, taskModal, params }) {
+  const { orgId, userId } = await params;
+  await requireWorkspaceAccess(orgId, userId);
+
   if (CONFIG.USE_NEW_UI) {
     // New UI Layout (Sidebar based)
     return (

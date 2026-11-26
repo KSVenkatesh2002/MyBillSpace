@@ -4,10 +4,25 @@ import { dbService } from '@/lib/db/dbService';
 
 export async function GET(request) {
   try {
-    const { searchParams } = new URL(request.url);
-    const orgId = searchParams.get('orgId');
+    const user = await getAuthUser();
+    if (!user || !user.email) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
 
-    const statuses = await dbService.getStatuses(orgId || 'system_default');
+    const dbUser = await dbService.findUserByEmail(user.email);
+    if (!dbUser || dbUser.isDeleted) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const requestedOrgId = searchParams.get('orgId');
+
+    const userOrgId = dbUser.organization?._id || dbUser.organization?.id || null;
+    const targetOrgId = dbUser.role === 'superAdmin'
+      ? (requestedOrgId || userOrgId || 'system_default')
+      : (userOrgId || 'system_default');
+
+    const statuses = await dbService.getStatuses(targetOrgId);
     return NextResponse.json({ success: true, statuses });
   } catch (error) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
@@ -17,9 +32,22 @@ export async function GET(request) {
 export async function POST(request) {
   try {
     const user = await getAuthUser();
-    
-    // Auth security: Must be logged in AND have 'admin' or 'superAdmin' role
-    if (!user || (user.role !== 'admin' && user.role !== 'superAdmin')) {
+    if (!user || !user.email) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized' },
+        { status: 401 }
+      );
+    }
+
+    const dbUser = await dbService.findUserByEmail(user.email);
+    if (!dbUser || dbUser.isDeleted) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized' },
+        { status: 401 }
+      );
+    }
+
+    if (dbUser.role !== 'admin' && dbUser.role !== 'superAdmin') {
       return NextResponse.json(
         { success: false, error: 'Forbidden: Admin access only.' },
         { status: 403 }
@@ -27,14 +55,11 @@ export async function POST(request) {
     }
 
     const { statuses, orgId } = await request.json();
-    
-    // Determine the target scope
+
     let targetOrgId = 'system_default';
-    if (user.role === 'admin') {
-      // Org admin can only edit their own org
-      targetOrgId = user.orgId;
-    } else if (user.role === 'superAdmin') {
-      // Super admin can edit the default list, or a specific org if provided
+    if (dbUser.role === 'admin') {
+      targetOrgId = dbUser.organization?._id || dbUser.organization?.id || 'system_default';
+    } else if (dbUser.role === 'superAdmin') {
       targetOrgId = orgId || 'system_default';
     }
 
@@ -45,7 +70,6 @@ export async function POST(request) {
       );
     }
 
-    // Clean status strings (trim and filter empty)
     const cleanedStatuses = statuses
       .map(s => s?.trim())
       .filter(s => s && s.length > 0);

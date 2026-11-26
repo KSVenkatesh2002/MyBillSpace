@@ -1,5 +1,5 @@
 import { dbService } from '../db/dbService';
-import { CONFIG } from '../config';
+import { toNoonIsoDate } from '../utils/weekUtils';
 
 export const taskService = {
   /**
@@ -7,51 +7,53 @@ export const taskService = {
    */
   async getTasks(userOrId, filters = {}, pagination = {}) {
     const userId = typeof userOrId === 'object' ? (userOrId.userId || userOrId.id) : userOrId;
-    const orgId = typeof userOrId === 'object' ? userOrId.orgId : null;
+    const userOrgId = typeof userOrId === 'object' ? userOrId.orgId : null;
+    const userRole = typeof userOrId === 'object' ? userOrId.role : 'user';
 
     const query = {};
-    const { scope, project, timeframe, ...customFilters } = filters;
+    const {
+      scope,
+      project,
+      timeframe,
+      startDate,
+      endDate,
+      search,
+      orgId: requestedOrgId,
+      ...customFilters
+    } = filters;
+
+    const effectiveOrgId = userRole === 'superAdmin' && requestedOrgId
+      ? requestedOrgId
+      : userOrgId;
 
     if (scope === 'org') {
-      if (orgId) query.orgId = orgId;
+      if (effectiveOrgId) query.orgId = effectiveOrgId;
     } else {
       if (userId) query.userId = userId;
+      if (effectiveOrgId) query.orgId = effectiveOrgId;
     }
 
     if (project && project !== 'all') query.project = project;
+    if (search && String(search).trim()) query.search = String(search).trim();
 
-    if (timeframe === '1w') {
+    if (startDate && endDate) {
+      query.dateRange = {
+        start: new Date(startDate),
+        end: new Date(endDate),
+      };
+    } else if (timeframe === '1w') {
       const oneWeekAgo = new Date();
       oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
-      query.createdAt = { $gte: oneWeekAgo };
+      query.sinceDate = oneWeekAgo;
     } else if (timeframe === '1m') {
       const oneMonthAgo = new Date();
       oneMonthAgo.setDate(oneMonthAgo.getDate() - 30);
-      query.createdAt = { $gte: oneMonthAgo };
-    } else if (filters.startDate && filters.endDate) {
-      // Explicit date range for backend pagination
-      query.$or = [
-        {
-          workDate: { 
-            $gte: new Date(filters.startDate),
-            $lte: new Date(filters.endDate)
-          }
-        },
-        {
-          'timeEntries.date': {
-            $gte: new Date(filters.startDate),
-            $lte: new Date(filters.endDate)
-          }
-        }
-      ];
-      // Remove them from customFilters so they aren't parsed as dynamic values
-      delete customFilters.startDate;
-      delete customFilters.endDate;
+      query.sinceDate = oneMonthAgo;
     }
 
     // Apply custom dynamic fields filters
     Object.entries(customFilters).forEach(([key, val]) => {
-      if (val && val !== 'all') {
+      if (val !== undefined && val !== null && val !== '' && val !== 'all') {
         let parsedVal = val;
         if (val === 'true') parsedVal = true;
         if (val === 'false') parsedVal = false;
@@ -59,8 +61,8 @@ export const taskService = {
       }
     });
 
-    const page = parseInt(pagination.page || '1');
-    const limit = parseInt(pagination.limit || '15');
+    const page = parseInt(pagination.page || '1', 10);
+    const limit = parseInt(pagination.limit || '15', 10);
     const skip = (page - 1) * limit;
 
     const result = await dbService.findTasks(query, { skip, limit });
@@ -102,11 +104,29 @@ export const taskService = {
   },
 
   /**
-   * Get single task by ID
+   * Get single task by ID with authorization check
    */
-  async getTaskById(taskId) {
+  async getTaskById(taskId, viewerCtx = null) {
     const task = await dbService.findTaskById(taskId);
     if (!task) throw new Error('Task not found');
+
+    if (viewerCtx) {
+      const viewerId = viewerCtx.userId || viewerCtx.id;
+      const viewerOrg = viewerCtx.orgId;
+      const viewerRole = viewerCtx.role;
+      const isOwner = task.userId && viewerId && String(task.userId) === String(viewerId);
+      const isSameOrg = viewerOrg && (
+        String(task.organizationId || '') === String(viewerOrg) ||
+        String(task.organization || '') === String(viewerOrg)
+      );
+      const isOrgAdmin = viewerRole === 'admin' && isSameOrg;
+      const isSuperAdmin = viewerRole === 'superAdmin';
+
+      if (!isOwner && !isOrgAdmin && !isSuperAdmin) {
+        throw new Error('Forbidden');
+      }
+    }
+
     return { success: true, task: this.ensureTaskTimeEntries(task) };
   },
 
@@ -120,19 +140,23 @@ export const taskService = {
       throw new Error('Task name is required');
     }
 
-    const validStatuses = await dbService.getStatuses();
+    const dbUser = await dbService.findUserByEmail(email);
+    const orgId = dbUser?.organization?._id || dbUser?.organization?.id || dbUser?.organization || null;
+
+    const validStatuses = await dbService.getStatuses(orgId || 'system_default');
     const initialStatus = validStatuses.includes(status) ? status : (validStatuses[0] || 'inprocess');
     const now = new Date();
-    const taskWorkDate = workDate ? new Date(workDate) : now;
-
-    const dbUser = await dbService.findUserByEmail(email);
-    const orgId = dbUser?.organization?._id || dbUser?.organization || null;
+    const taskWorkDate = workDate ? new Date(toNoonIsoDate(workDate)) : now;
 
     const initialAlloc = parseFloat(bill?.allocatedHours || 0);
     const initialBilled = parseFloat(bill?.billedHours || 0);
     const initialActual = parseFloat(bill?.actualHours || 0);
 
-    // Always create an initial time entry log for the task's workDate
+    const normalizedDynamicValues = { ...(dynamicValues || {}) };
+    if (project && !normalizedDynamicValues.project) {
+      normalizedDynamicValues.project = project;
+    }
+
     const initialEntries = [
       {
         date: taskWorkDate,
@@ -163,12 +187,12 @@ export const taskService = {
         billedHours: initialBilled,
         actualHours: initialActual,
       },
-      project: project || '',
+      project: project || normalizedDynamicValues.project || '',
       userId,
       email,
       user: name,
       organization: orgId,
-      dynamicValues: dynamicValues || {},
+      dynamicValues: normalizedDynamicValues,
       createdAt: now,
       updatedAt: now,
     };
@@ -191,15 +215,14 @@ export const taskService = {
     if (!existingTask) {
       throw new Error('Task not found');
     }
-    
-    // Authorization check
+
     if (existingTask.userId !== userId) {
       throw new Error('Forbidden');
     }
 
     const { status, name, nickName, bill, project, clickupId, dynamicValues, workDate } = updateData;
     const now = new Date();
-    
+
     const updateDoc = {
       $set: {
         updatedAt: now,
@@ -211,7 +234,7 @@ export const taskService = {
     if (project) updateDoc.$set.project = project;
     if (clickupId !== undefined) updateDoc.$set.clickupId = clickupId;
     if (dynamicValues) updateDoc.$set.dynamicValues = dynamicValues;
-    if (workDate) updateDoc.$set.workDate = new Date(workDate);
+    if (workDate) updateDoc.$set.workDate = new Date(toNoonIsoDate(workDate));
 
     if (bill) {
       updateDoc.$set.bill = {
@@ -221,11 +244,10 @@ export const taskService = {
       };
     }
 
-    // Sync time entry if timeEntries exist or if updating bill/workDate
     if (!existingTask.timeEntries || existingTask.timeEntries.length === 0) {
       if (bill || workDate) {
         updateDoc.$set.timeEntries = [{
-          date: workDate ? new Date(workDate) : (existingTask.workDate || new Date()),
+          date: workDate ? new Date(toNoonIsoDate(workDate)) : (existingTask.workDate || new Date()),
           allocatedHours: parseFloat(bill?.allocatedHours ?? existingTask.bill?.allocatedHours ?? 0),
           billedHours: parseFloat(bill?.billedHours ?? existingTask.bill?.billedHours ?? 0),
           actualHours: parseFloat(bill?.actualHours ?? existingTask.bill?.actualHours ?? 0),
@@ -236,25 +258,28 @@ export const taskService = {
     } else if (existingTask.timeEntries.length === 1) {
       const te = { ...existingTask.timeEntries[0] };
       let teUpdated = false;
-      
-      if (workDate && new Date(workDate).getTime() !== new Date(te.date).getTime()) {
-        te.date = new Date(workDate);
-        teUpdated = true;
+
+      if (workDate) {
+        const normalizedWorkDate = new Date(toNoonIsoDate(workDate));
+        if (normalizedWorkDate.getTime() !== new Date(te.date).getTime()) {
+          te.date = normalizedWorkDate;
+          teUpdated = true;
+        }
       }
       if (bill) {
         if (bill.allocatedHours !== undefined && parseFloat(bill.allocatedHours) !== te.allocatedHours) { te.allocatedHours = parseFloat(bill.allocatedHours); teUpdated = true; }
         if (bill.billedHours !== undefined && parseFloat(bill.billedHours) !== te.billedHours) { te.billedHours = parseFloat(bill.billedHours); teUpdated = true; }
         if (bill.actualHours !== undefined && parseFloat(bill.actualHours) !== te.actualHours) { te.actualHours = parseFloat(bill.actualHours); teUpdated = true; }
       }
-      
+
       if (teUpdated) {
         updateDoc.$set.timeEntries = [te];
       }
     }
 
-    // Status Audit History tracking
     if (status && status !== existingTask.status) {
-      const validStatuses = await dbService.getStatuses();
+      const orgScope = existingTask.organizationId || existingTask.organization || 'system_default';
+      const validStatuses = await dbService.getStatuses(orgScope);
       if (!validStatuses.includes(status)) {
         throw new Error('Invalid status value');
       }
@@ -281,8 +306,9 @@ export const taskService = {
   async addTimeEntry(taskId, userId, userNameOrEmail, entryData) {
     const existingTask = await dbService.findTaskById(taskId);
     if (!existingTask) throw new Error('Task not found');
+    if (existingTask.userId !== userId) throw new Error('Forbidden');
 
-    const entryDate = entryData.date ? new Date(entryData.date) : new Date();
+    const entryDate = entryData.date ? new Date(toNoonIsoDate(entryData.date)) : new Date();
     const allocated = parseFloat(entryData.allocatedHours || 0);
     const billed = parseFloat(entryData.billedHours || 0);
     const actual = parseFloat(entryData.actualHours || 0);
@@ -297,8 +323,7 @@ export const taskService = {
     };
 
     const updatedEntries = [...(existingTask.timeEntries || []), newEntry];
-    
-    // Recalculate bill totals
+
     const totalAllocated = updatedEntries.reduce((sum, e) => sum + (e.allocatedHours || 0), 0);
     const totalBilled = updatedEntries.reduce((sum, e) => sum + (e.billedHours || 0), 0);
     const totalActual = updatedEntries.reduce((sum, e) => sum + (e.actualHours || 0), 0);
@@ -316,7 +341,8 @@ export const taskService = {
     };
 
     if (entryData.status && entryData.status !== existingTask.status) {
-      const validStatuses = await dbService.getStatuses();
+      const orgScope = existingTask.organizationId || existingTask.organization || 'system_default';
+      const validStatuses = await dbService.getStatuses(orgScope);
       if (validStatuses.includes(entryData.status)) {
         updateDoc.$set.status = entryData.status;
         updateDoc.$push = {
@@ -339,14 +365,16 @@ export const taskService = {
   async updateTimeEntry(taskId, entryId, userId, userNameOrEmail, entryData) {
     const existingTask = await dbService.findTaskById(taskId);
     if (!existingTask) throw new Error('Task not found');
+    if (existingTask.userId !== userId) throw new Error('Forbidden');
 
     let entries = existingTask.timeEntries || [];
     let updated = false;
 
+    const normalizedDate = entryData.date ? new Date(toNoonIsoDate(entryData.date)) : null;
+
     if (entries.length === 0) {
-      // If no time entries exist, create one with provided log details
       entries = [{
-        date: entryData.date ? new Date(entryData.date) : (existingTask.workDate || new Date()),
+        date: normalizedDate || existingTask.workDate || new Date(),
         allocatedHours: entryData.allocatedHours !== undefined ? parseFloat(entryData.allocatedHours) : (existingTask.bill?.allocatedHours || 0),
         billedHours: entryData.billedHours !== undefined ? parseFloat(entryData.billedHours) : (existingTask.bill?.billedHours || 0),
         actualHours: entryData.actualHours !== undefined ? parseFloat(entryData.actualHours) : (existingTask.bill?.actualHours || 0),
@@ -362,7 +390,7 @@ export const taskService = {
           updated = true;
           return {
             ...e,
-            date: entryData.date ? new Date(entryData.date) : e.date,
+            date: normalizedDate || e.date,
             allocatedHours: entryData.allocatedHours !== undefined ? parseFloat(entryData.allocatedHours) : e.allocatedHours,
             billedHours: entryData.billedHours !== undefined ? parseFloat(entryData.billedHours) : e.billedHours,
             actualHours: entryData.actualHours !== undefined ? parseFloat(entryData.actualHours) : e.actualHours,
@@ -373,11 +401,10 @@ export const taskService = {
         return e;
       });
 
-      // Fallback: If targetId was passed but no entry matched and there is only 1 entry in the list
       if (!updated && entries.length === 1) {
         entries = [{
           ...entries[0],
-          date: entryData.date ? new Date(entryData.date) : entries[0].date,
+          date: normalizedDate || entries[0].date,
           allocatedHours: entryData.allocatedHours !== undefined ? parseFloat(entryData.allocatedHours) : entries[0].allocatedHours,
           billedHours: entryData.billedHours !== undefined ? parseFloat(entryData.billedHours) : entries[0].billedHours,
           actualHours: entryData.actualHours !== undefined ? parseFloat(entryData.actualHours) : entries[0].actualHours,
@@ -405,7 +432,8 @@ export const taskService = {
     };
 
     if (entryData.status && entryData.status !== existingTask.status) {
-      const validStatuses = await dbService.getStatuses();
+      const orgScope = existingTask.organizationId || existingTask.organization || 'system_default';
+      const validStatuses = await dbService.getStatuses(orgScope);
       if (validStatuses.includes(entryData.status)) {
         updateDoc.$set.status = entryData.status;
         updateDoc.$push = {
@@ -428,6 +456,7 @@ export const taskService = {
   async deleteTimeEntry(taskId, entryId, userId) {
     const existingTask = await dbService.findTaskById(taskId);
     if (!existingTask) throw new Error('Task not found');
+    if (existingTask.userId !== userId) throw new Error('Forbidden');
 
     const updatedEntries = (existingTask.timeEntries || []).filter(e => String(e._id || e.id || '') !== String(entryId));
 
@@ -462,7 +491,7 @@ export const taskService = {
     if (!existingTask) {
       throw new Error('Task not found');
     }
-    
+
     if (userId && existingTask.userId && existingTask.userId !== userId) {
       throw new Error('Forbidden');
     }

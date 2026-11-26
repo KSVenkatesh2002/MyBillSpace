@@ -34,7 +34,7 @@ export default function LoginModal() {
         }
         router.back();
         setTimeout(() => {
-          if (role === 'superAdmin' || (data.user?.email || '').toLowerCase() === 'admin@dialed.in') {
+          if (role === 'superAdmin') {
             window.location.href = '/superadmin';
           } else {
             window.location.href = `/${orgId}/${userId}`;

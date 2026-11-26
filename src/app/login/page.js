@@ -1,18 +1,19 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { apiClient } from '@/lib/apiClient';
 import { CONFIG } from '@/lib/config';
 import { Eye, EyeOff, Mail } from 'lucide-react';
 
-export default function LoginPage() {
+function LoginForm() {
   const [form, setForm] = useState({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -23,14 +24,27 @@ export default function LoginPage() {
       const data = await apiClient.login(form.email, form.password);
 
       if (data.success) {
-        const orgId = data.user?.orgId || 'dialedin';
-        const userId = data.user?.id; // Use UUID for slug
+        const orgId = data.user?.orgId || '';
+        const orgSlug = data.user?.orgSlug || '';
+        const userId = data.user?.id;
         const role = data.user?.role;
+        const requestedRedirect = searchParams.get('redirect') || '';
+        const isSafeRedirect = requestedRedirect.startsWith('/') && !requestedRedirect.startsWith('//');
 
-        if (role === 'superAdmin' || (data.user?.email || '').toLowerCase() === 'admin@dialed.in') {
-          router.push('/superadmin');
+        if (role === 'superAdmin') {
+          router.push(isSafeRedirect ? requestedRedirect : '/superadmin');
+        } else if (orgId && userId) {
+          const allowedPrefixUuid = `/${orgId}/${userId}`;
+          const allowedPrefixSlug = orgSlug ? `/${orgSlug}/${userId}` : '';
+          const canHonorRedirect = isSafeRedirect && (
+            requestedRedirect.startsWith(allowedPrefixUuid) ||
+            (allowedPrefixSlug && requestedRedirect.startsWith(allowedPrefixSlug))
+          );
+          router.push(canHonorRedirect ? requestedRedirect : allowedPrefixUuid);
         } else {
-          router.push(`/${orgId}/${userId}`);
+          setError('Your account is not linked to any organization.');
+          setLoading(false);
+          return;
         }
         router.refresh();
       } else {
@@ -121,5 +135,17 @@ export default function LoginPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-black flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-orange-500"></div>
+      </div>
+    }>
+      <LoginForm />
+    </Suspense>
   );
 }

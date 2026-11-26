@@ -38,7 +38,9 @@ export default function UserTaskCreatePage() {
         }
         const loggedUserId = data.user?.id || data.user?.userId;
         const userOrgId = data.user?.orgId;
-        if (loggedUserId && loggedUserId !== userId) {
+        const userOrgSlug = data.user?.orgSlug;
+        const matchesOrg = orgId === userOrgId || (userOrgSlug && orgId === userOrgSlug);
+        if (loggedUserId && (loggedUserId !== userId || !matchesOrg)) {
           router.push(`/${userOrgId}/${loggedUserId}/task-create`);
         } else {
           setAuthChecking(false);

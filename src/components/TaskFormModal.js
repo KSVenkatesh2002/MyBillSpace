@@ -9,6 +9,7 @@ import Loader from './Loader';
 import { DEFAULT_ENABLED_FIELDS, fetchOrgConfig } from '@/lib/store/orgSlice';
 import { apiClient } from '@/lib/apiClient';
 import { useQuery } from '@tanstack/react-query';
+import { formatLocalDate } from '@/lib/utils/weekUtils';
 
 export default function TaskFormModal({ show, onClose, onSubmit, form, onChange, isEdit, inline = false, isSubmitting = false, disableSubmit = false }) {
   const dispatch = useDispatch();
@@ -64,7 +65,10 @@ export default function TaskFormModal({ show, onClose, onSubmit, form, onChange,
     if (show && !isEdit && !prefsPending && (!form.dynamicValues || Object.keys(form.dynamicValues).length === 0) && dynamicFields.length > 0) {
       const initialVals = {};
       dynamicFields.forEach((f) => {
-        initialVals[f.name] = userPrefs[f.name] ?? f.defaultValue ?? '';
+        const prefVal = userPrefs[f.name];
+        initialVals[f.name] = (prefVal !== undefined && prefVal !== null && prefVal !== '')
+          ? prefVal
+          : (f.defaultValue ?? '');
       });
       onChange(prev => ({
         ...prev,
@@ -72,7 +76,7 @@ export default function TaskFormModal({ show, onClose, onSubmit, form, onChange,
         project: initialVals.project || prev.project || ''
       }));
     }
-  }, [show, isEdit, dynamicFields, userPrefs]);
+  }, [show, isEdit, prefsPending, dynamicFields, userPrefs]);
 
   if (!show) return null;
 
@@ -224,7 +228,7 @@ export default function TaskFormModal({ show, onClose, onSubmit, form, onChange,
               <label className="block text-xs font-semibold text-zinc-300 mb-1.5">Work Date / Start Date</label>
               <input
                 type="date"
-                value={form.workDate ? new Date(form.workDate).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]}
+                value={form.workDate ? formatLocalDate(form.workDate) : formatLocalDate(new Date())}
                 onChange={(e) => onChange({ ...form, workDate: e.target.value })}
                 className="w-full bg-black border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-orange-500 text-zinc-200 hover:border-zinc-700 transition-colors"
               />
@@ -245,7 +249,12 @@ export default function TaskFormModal({ show, onClose, onSubmit, form, onChange,
             <div className="bg-zinc-900/20 p-4 rounded-xl border border-zinc-800/60">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-5">
                 {dynamicFields.filter(f => f.name !== 'project' || enabledFields.project !== false).map((field) => {
-                  const val = form.dynamicValues?.[field.name] ?? userPrefs[field.name] ?? field.defaultValue ?? '';
+                  const hasDynamicProp = form.dynamicValues && Object.prototype.hasOwnProperty.call(form.dynamicValues, field.name);
+                  const prefVal = userPrefs[field.name];
+                  const fallbackDefault = (prefVal !== undefined && prefVal !== null && prefVal !== '')
+                    ? prefVal
+                    : (field.defaultValue ?? '');
+                  const val = hasDynamicProp ? form.dynamicValues[field.name] : fallbackDefault;
 
                   const handleFieldChange = async (newVal) => {
                     if (field.name === 'project' && newVal === '__add_new__') {

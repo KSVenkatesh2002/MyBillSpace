@@ -1,6 +1,6 @@
 'use client';
 
-import { useAdmin } from '../layout';
+import { useAdmin } from '../SuperAdminShell';
 
 export default function UsersTab() {
   const { adminData } = useAdmin();

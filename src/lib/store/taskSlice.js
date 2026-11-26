@@ -3,7 +3,7 @@ import { apiClient } from '../apiClient';
 
 export const fetchTasks = createAsyncThunk(
   'tasks/fetchTasks',
-  async ({ pageNum = 1, reset = false }, { getState, rejectWithValue }) => {
+  async ({ pageNum = 1, reset = false, limit = 50, search = '' }, { getState, rejectWithValue }) => {
     try {
       const state = getState();
       const {
@@ -11,17 +11,28 @@ export const fetchTasks = createAsyncThunk(
         filterType,
         filterProject,
         filterTimeframe,
-        customFilters
+        customFilters,
+        searchQuery
       } = state.tasks;
+
+      const cleanedCustom = {};
+      Object.entries(customFilters || {}).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== '' && v !== 'all') {
+          cleanedCustom[k] = v;
+        }
+      });
+
+      const effectiveSearch = (search || searchQuery || '').trim();
 
       const params = {
         page: pageNum,
-        limit: 15,
+        limit,
         timeframe: filterTimeframe,
-        source: filterSource,
-        typeOfWork: filterType,
-        project: filterProject,
-        ...customFilters
+        ...(filterSource && filterSource !== 'all' ? { source: filterSource } : {}),
+        ...(filterType && filterType !== 'all' ? { typeOfWork: filterType } : {}),
+        ...(filterProject && filterProject !== 'all' ? { project: filterProject } : {}),
+        ...(effectiveSearch ? { search: effectiveSearch } : {}),
+        ...cleanedCustom
       };
 
       const data = await apiClient.getTasks(params);
@@ -122,6 +133,7 @@ const initialState = {
   filterType: 'all',
   filterProject: 'all',
   filterTimeframe: 'all',
+  searchQuery: '',
   customFilters: {},
   activeHistoryTask: null,
   error: null
@@ -150,6 +162,9 @@ const taskSlice = createSlice({
       const { key, value } = action.payload;
       state.customFilters[key] = value;
     },
+    setSearchQuery: (state, action) => {
+      state.searchQuery = action.payload;
+    },
     setPage: (state, action) => {
       state.page = action.payload;
     },
@@ -161,7 +176,11 @@ const taskSlice = createSlice({
       state.filterType = 'all';
       state.filterProject = 'all';
       state.filterTimeframe = 'all';
-      state.customFilters = {};
+      state.searchQuery = '';
+      const preservedDates = {};
+      if (state.customFilters?.startDate) preservedDates.startDate = state.customFilters.startDate;
+      if (state.customFilters?.endDate) preservedDates.endDate = state.customFilters.endDate;
+      state.customFilters = preservedDates;
     }
   },
   extraReducers: (builder) => {
@@ -216,6 +235,7 @@ export const {
   setFilterTimeframe,
   setCustomFilters,
   updateCustomFilter,
+  setSearchQuery,
   setPage,
   setActiveHistoryTask,
   resetFilters
