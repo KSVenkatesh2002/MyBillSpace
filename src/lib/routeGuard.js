@@ -4,6 +4,7 @@ const PUBLIC_EXACT_PATHS = new Set([
   '/register',
   '/about',
   '/contact',
+  '/creator',
   '/privacy',
   '/terms',
   '/sitemap',

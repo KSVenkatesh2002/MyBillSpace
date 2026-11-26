@@ -1,12 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-
-// Helper function to extract ClickUp task ID from URL
-function extractClickUpTaskId(url) {
-  if (!url || typeof url !== 'string') return null;
-  const match = url.match(/(?:app\.clickup\.com\/t\/|clickup\.com\/t\/|\/t\/)([a-zA-Z0-9]+)/) || url.match(/^([a-zA-Z0-9]+)$/);
-  return match ? match[1] : null;
-}
+import { extractClickUpTaskId } from '../src/lib/utils/urlParser.js';
 
 test('extractClickUpTaskId extracts valid ID from full ClickUp URL', () => {
   const url = 'https://app.clickup.com/t/8675309';

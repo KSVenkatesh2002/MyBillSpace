@@ -77,6 +77,55 @@ export default function SuperAdminPage() {
         </div>
       </div>
 
+      {/* System Security & RBAC Overview */}
+      <div className="bg-zinc-950 p-6 rounded-2xl border border-zinc-800/80 space-y-4">
+        <h3 className="text-sm font-bold text-white flex items-center gap-2">
+          <CheckCircle className="w-4.5 h-4.5 text-emerald-400" />
+          <span>Security & Authorization</span>
+        </h3>
+
+        <div className="p-4 rounded-xl bg-black border border-zinc-800 space-y-2.5 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-zinc-400">Super Admin RBAC</span>
+            <span className="text-emerald-400 font-bold font-mono">Enforced (403)</span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-zinc-400">Org Boundary Check</span>
+            <span className="text-emerald-400 font-bold font-mono">Isolated</span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-zinc-400">Token Expiry</span>
+            <span className="text-zinc-200 font-mono">{CONFIG.JWT_EXPIRY_DAYS} Days</span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-zinc-400">Algorithm</span>
+            <span className="text-zinc-200 font-mono">HS256 (jose)</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Tenant Workspaces Quick Summary */}
+      <div className="col-span-1 md:col-span-2 bg-zinc-950 p-6 rounded-2xl border border-zinc-800/80 space-y-4">
+        <h3 className="text-sm font-bold text-white flex items-center gap-2">
+          <Database className="w-4.5 h-4.5 text-orange-400" />
+          <span>Registered Tenant Organizations ({adminData?.organizations?.length || 0})</span>
+        </h3>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {(adminData?.organizations || []).slice(0, 6).map((org) => (
+            <div key={org.id || org.slug} className="p-3 bg-black rounded-xl border border-zinc-800 flex items-center justify-between">
+              <div>
+                <span className="font-bold text-white text-xs block">{org.name}</span>
+                <span className="text-[10px] text-orange-400 font-mono">/{org.slug}</span>
+              </div>
+              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                Active
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
     </div>
   );
 }

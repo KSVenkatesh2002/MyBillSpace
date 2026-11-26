@@ -1,4 +1,4 @@
-# Task & Time Management Platform (Bill Archive)
+# Task & Time Management Platform (My Bill Space)
 
 A high-performance, enterprise-ready multi-tenant task and time log management system built with **Next.js 16 (App Router)**, **Redux Toolkit**, **TanStack Query v5**, and **PostgreSQL**.
 

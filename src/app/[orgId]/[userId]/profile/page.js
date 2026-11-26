@@ -322,27 +322,27 @@ export default function ProfilePage() {
 
   return (
     <div className="relative">
-      <div className="max-w-4xl mx-auto space-y-6">
+      <div className="max-w-4xl mx-auto space-y-4">
         
         {/* Header Navigation */}
-        <div className="flex items-center justify-between gap-3 pb-6 border-b border-zinc-800/80">
+        <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-zinc-800/80">
           <div className="flex items-center gap-3">
             <Link
-              href={currentUser ? (currentUser.orgId ? `/${currentUser.orgId}/${currentUser.userId || currentUser.id}` : '#') : "/"}
+              href={currentUser ? (currentUser.role === 'admin' ? `/${currentUser.orgId}/${currentUser.userId || currentUser.id}/analytics` : (currentUser.orgId ? `/${currentUser.orgId}/${currentUser.userId || currentUser.id}` : '#')) : "/"}
               onClick={(e) => {
                 if (currentUser && currentUser.role !== 'superAdmin' && !currentUser.orgId) {
                   e.preventDefault();
                   alert('Your account is not assigned to any organization. Please contact an administrator.');
                 }
               }}
-              className="h-10 w-10 bg-zinc-900 hover:bg-zinc-800 rounded-xl border border-zinc-800 flex items-center justify-center transition-colors"
-              title="Return to main dashboard"
+              className="h-8 w-8 bg-zinc-900 hover:bg-zinc-800 rounded-lg border border-zinc-800 flex items-center justify-center transition-colors"
+              title="Return to primary view"
             >
-              <ArrowLeft className="w-5 h-5 text-zinc-400" />
+              <ArrowLeft className="w-4 h-4 text-zinc-400" />
             </Link>
             <div>
-              <h1 className="text-2xl font-black text-white tracking-tight">Account Settings</h1>
-              <p className="text-xs text-zinc-400 mt-0.5">Customize your personal bio, default field preferences, and team configurations</p>
+              <h1 className="text-base font-bold text-white tracking-tight">Account Settings</h1>
+              <p className="text-[11px] text-zinc-400 mt-0.5">Customize your personal bio, default field preferences, and team configurations</p>
             </div>
           </div>
           <button
@@ -356,37 +356,37 @@ export default function ProfilePage() {
         {/* Floating Success/Error Alerts (Toast) */}
         <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-3 pointer-events-none">
           {success && (
-            <div className="p-4 bg-emerald-900/90 border border-emerald-500/50 rounded-2xl text-emerald-50 text-sm flex items-center gap-3 shadow-2xl shadow-emerald-900/50 animate-slideUp pointer-events-auto max-w-sm">
-              <CheckCircle className="w-5 h-5 text-emerald-400 flex-shrink-0" />
+            <div className="p-3 bg-emerald-900/90 border border-emerald-500/50 rounded-xl text-emerald-50 text-xs flex items-center gap-2.5 shadow-2xl shadow-emerald-900/50 animate-slideUp pointer-events-auto max-w-sm">
+              <CheckCircle className="w-4 h-4 text-emerald-400 flex-shrink-0" />
               <span className="font-medium">{success}</span>
             </div>
           )}
           {error && (
-            <div className="p-4 bg-rose-900/90 border border-rose-500/50 rounded-2xl text-rose-50 text-sm flex items-center gap-3 shadow-2xl shadow-rose-900/50 animate-slideUp pointer-events-auto max-w-sm">
-              <ShieldAlert className="w-5 h-5 text-rose-400 flex-shrink-0" />
+            <div className="p-3 bg-rose-900/90 border border-rose-500/50 rounded-xl text-rose-50 text-xs flex items-center gap-2.5 shadow-2xl shadow-rose-900/50 animate-slideUp pointer-events-auto max-w-sm">
+              <ShieldAlert className="w-4 h-4 text-rose-400 flex-shrink-0" />
               <span className="font-medium">{error}</span>
             </div>
           )}
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* Left panel: Avatar / Quick Overview */}
           <SectionCard className="flex flex-col items-center text-center h-fit">
             <div className="relative group">
               <img
                 src={form.avatarUrl || AVATAR_PRESETS[0]}
                 alt="Profile Avatar"
-                className="w-28 h-28 rounded-full border-2 border-orange-500/50 object-cover shadow-xl"
+                className="w-20 h-20 rounded-full border-2 border-orange-500/50 object-cover shadow-lg"
               />
               <div className="absolute inset-0 rounded-full bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
-                <span className="text-[10px] font-bold text-white uppercase tracking-wider">Change below</span>
+                <span className="text-[9px] font-bold text-white uppercase tracking-wider">Change below</span>
               </div>
             </div>
 
             <div>
-              <h2 className="text-lg font-black text-white">{currentUser?.name || form.name}</h2>
-              <p className="text-xs text-orange-400 font-mono mt-0.5">{currentUser?.email}</p>
-              <div className="mt-2 flex flex-col gap-1.5 items-center">
+              <h2 className="text-base font-bold text-white mt-1">{currentUser?.name || form.name}</h2>
+              <p className="text-[11px] text-orange-400 font-mono mt-0.5">{currentUser?.email}</p>
+              <div className="mt-1.5 flex flex-col gap-1 items-center">
                 <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400">
                   Role: {currentUser?.role?.toUpperCase() || 'USER'}
                 </span>
@@ -1039,7 +1039,7 @@ export default function ProfilePage() {
         )}
 
         {isAdmin && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
             <ProjectConfig initialDynamicFields={dynamicFields} />
             <StatusConfig 
               statuses={orgStatuses} 

@@ -1,6 +1,6 @@
 # Pages & Routes Manual
 
-This document provides an exhaustive, route-by-route reference for all client-side pages and server routes in the Bill Archive Platform.
+This document provides an exhaustive, route-by-route reference for all client-side pages and server routes in the My Bill Space Platform.
 
 ---
 
@@ -22,6 +22,19 @@ This document provides an exhaustive, route-by-route reference for all client-si
 - **Interactive Elements & Form Actions**:
   - **Login Form**: Submits `POST /api/auth/login`. Sets HTTP-only auth cookie and redirects user to `/[orgId]/[userId]`.
   - **Register Form**: Submits `POST /api/auth/register`. Creates user account in `users` table and initializes default organization settings.
+
+### 1.3 Public Information & Compliance Pages (`/about`, `/contact`, `/privacy`, `/terms`)
+- **Route Paths**:
+  - `src/app/about/page.js` - Company mission, product overview, and architecture principles.
+  - `src/app/contact/page.js` - Contact form submitting inquiries (`POST /api/contact`).
+  - `src/app/privacy/page.js` - Privacy policy & data handling disclosures.
+  - `src/app/terms/page.js` - Terms of service & usage guidelines.
+- **Access Level**: Public.
+
+### 1.4 Sitemap & Search Index (`/sitemap`, `/sitemap.xml`)
+- **Route Paths**: `src/app/sitemap/page.js`, `src/app/sitemap.xml/route.js`
+- **Access Level**: Public.
+- **Description**: Generates XML sitemap dynamic index and user-facing sitemap tree for SEO indexation.
 
 ---
 
@@ -47,9 +60,31 @@ This document provides an exhaustive, route-by-route reference for all client-si
   - **Date Filter Bar**: Week, Month, and Custom Date Range pickers.
   - **Team Member Summary Table**: Displays total hours logged per user vs allocated budget.
   - **Project Variance Breakdown**: Displays estimated vs actual logged hours per project, highlighting over-budget projects.
-  - **"Export CSV" Button**: Generates a client-side CSV export of filtered report data.
+  - **Copy Report Button**: Generates text-formatted client billing summary.
 
-### 2.3 User Profile & Settings (`src/app/[orgId]/[userId]/profile/page.js`)
+### 2.3 Organization Projects Management (`src/app/[orgId]/[userId]/projects/page.js`)
+- **Route Path**: `/[orgId]/[userId]/projects`
+- **Access Level**: Authenticated users.
+- **Features**: Workspace project directory, task count rollups per project, project creation modal, project status toggles (`POST /api/projects`).
+
+### 2.4 Single Task Detail View (`src/app/[orgId]/[userId]/[taskId]/page.js`)
+- **Route Path**: `/[orgId]/[userId]/[taskId]`
+- **Access Level**: Authenticated users.
+- **Features**: Deep-link task inspector, full time entry log history timeline, ClickUp link launch, status audit history trail.
+
+### 2.5 Standalone Task Creation (`src/app/[orgId]/[userId]/task-create/page.js`, `/task-create`)
+- **Route Paths**: `src/app/[orgId]/[userId]/task-create/page.js`, `src/app/task-create/page.js`
+- **Access Level**: Authenticated users.
+- **Features**: Direct full-page form for creating tasks outside modal overlay.
+
+### 2.6 Intercepted Task Modals (`@taskModal/(..)task-create`, `@taskModal/(..)[taskId]`)
+- **Route Paths**:
+  - `src/app/[orgId]/[userId]/@taskModal/(..)task-create/page.js`
+  - `src/app/[orgId]/[userId]/@taskModal/(..)[taskId]/page.js`
+- **Access Level**: Authenticated users.
+- **Features**: Next.js parallel route interception displaying modal overlays over the main dashboard without hard route navigation.
+
+### 2.7 User Profile & Settings (`src/app/[orgId]/[userId]/profile/page.js`)
 - **Route Path**: `/[orgId]/[userId]/profile`
 - **Features**: User profile management, password updates (`PUT /api/auth/profile`), and account deletion (`DELETE /api/auth/profile`).
 

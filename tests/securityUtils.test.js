@@ -6,6 +6,7 @@ import { evaluateProxyAccess, isPublicPath } from '../src/lib/routeGuard.js';
 test('isPublicPath allows public pages and blocks protected paths', () => {
   assert.equal(isPublicPath('/'), true);
   assert.equal(isPublicPath('/login'), true);
+  assert.equal(isPublicPath('/creator'), true);
   assert.equal(isPublicPath('/docs/architecture/overview'), true);
   assert.equal(isPublicPath('/org-123/user-456/projects'), false);
   assert.equal(isPublicPath('/superadmin'), false);

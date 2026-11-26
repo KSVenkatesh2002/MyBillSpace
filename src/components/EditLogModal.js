@@ -1,8 +1,13 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useSelector } from "react-redux";
 import { X, Clock, Calendar, CheckCircle2, RefreshCw, Trash2 } from "lucide-react";
+import Select from "@/components/Select";
+import { getStatusColor } from "@/lib/utils/statusColors";
 import { CONFIG } from "@/lib/config";
+import { useQuery } from "@tanstack/react-query";
+import { apiClient } from "@/lib/apiClient";
 
 export default function EditLogModal({
   isOpen,
@@ -20,6 +25,8 @@ export default function EditLogModal({
   const [status, setStatus] = useState("inprocess");
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
+
+  const reduxStatusColors = useSelector((state) => state.org?.enabledFields?.statusColors);
 
   useEffect(() => {
     if (logEntry) {
@@ -52,7 +59,23 @@ export default function EditLogModal({
     }
   }, [logEntry, isOpen]);
 
+  const { data: statusesData } = useQuery({
+    queryKey: ['statuses'],
+    queryFn: () => apiClient.getStatuses(),
+    enabled: isOpen,
+    staleTime: 5 * 60 * 1000
+  });
+
+  const { data: orgConfigData } = useQuery({
+    queryKey: ['orgConfig'],
+    queryFn: () => apiClient.getOrganizationConfig(),
+    enabled: isOpen,
+    staleTime: 5 * 60 * 1000
+  });
+
   if (!isOpen || !logEntry) return null;
+
+  const statusColors = reduxStatusColors || orgConfigData?.organization?.enabledFields?.statusColors || {};
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -78,16 +101,9 @@ export default function EditLogModal({
     }
   };
 
-  const activeStatuses = statuses.length > 0 ? statuses : [
-    "inprocess",
-    "dev",
-    "ready for qa",
-    "qa complete",
-    "ready for code review",
-    "code review complete",
-    "complete",
-    "need approval"
-  ];
+  const activeStatuses = statuses.length > 0 
+    ? statuses 
+    : statusesData?.statuses || ["inprocess"];
 
   return (
     <div 
@@ -96,9 +112,9 @@ export default function EditLogModal({
         if (e.target === e.currentTarget && !saving) onClose();
       }}
     >
-      <div className="bg-zinc-950 border border-zinc-800 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
+      <div className="bg-zinc-950 border border-zinc-800 rounded-2xl w-full max-w-lg shadow-2xl relative animate-in fade-in zoom-in duration-200">
         {/* Header */}
-        <div className="p-5 border-b border-zinc-800 flex items-center justify-between bg-zinc-900/50">
+        <div className="p-5 border-b border-zinc-800 flex items-center justify-between bg-zinc-900/50 rounded-t-2xl">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-orange-500/10 border border-orange-500/20 flex items-center justify-center text-orange-400">
               <Clock className="w-5 h-5" />
@@ -186,26 +202,28 @@ export default function EditLogModal({
           </div>
 
           {/* Log Status */}
-          <div>
-            <label className="text-xs font-bold text-zinc-300 uppercase tracking-wider block mb-2">
-              Status
-            </label>
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-              className="w-full bg-black border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-orange-500 capitalize cursor-pointer"
-            >
-              {activeStatuses.map((s) => (
-                <option key={s} value={s} className="bg-black text-white">
-                  {s}
-                </option>
-              ))}
-            </select>
-          </div>
+          <Select
+            label="Status"
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+            options={activeStatuses.map((s) => {
+              const colorInfo = getStatusColor(s, statusColors);
+              return { 
+                value: s, 
+                label: s.toUpperCase(),
+                dot: colorInfo.dot,
+                bg: colorInfo.bg,
+                text: colorInfo.text,
+                border: colorInfo.border
+              };
+            })}
+            className="w-full text-xs cursor-pointer font-semibold uppercase"
+            containerClassName="mb-0"
+          />
 
           {/* Note / Description */}
           <div>
-            <label className="text-xs font-bold text-zinc-300 uppercase tracking-wider block mb-2">
+            <label className="mt-5 text-xs text-zinc-300 uppercase tracking-wider block mb-2">
               Log Note / Description
             </label>
             <textarea

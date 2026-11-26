@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Settings, RefreshCw } from "lucide-react";
+import { Settings, RefreshCw, Trash2, Plus } from "lucide-react";
 import SectionCard from "@/components/SectionCard";
+import Select from "@/components/Select";
 import { CONFIG } from "@/lib/config";
+import { COLOR_STYLES_MAP } from "@/lib/utils/statusColors";
 
 export default function StatusConfig({ statuses = [], statusColors = {}, onSave, saving }) {
   const [statusList, setStatusList] = useState([]);
@@ -40,6 +42,23 @@ export default function StatusConfig({ statuses = [], statusColors = {}, onSave,
     onSave(colors, statusList);
   };
 
+  const colorOptions = CONFIG.COLOR_OPTIONS.map(opt => {
+    const style = COLOR_STYLES_MAP[opt.value] || {
+      bg: 'bg-zinc-500/20',
+      text: 'text-zinc-300',
+      border: 'border-zinc-500/30',
+      dot: opt.value
+    };
+    return {
+      value: opt.value,
+      label: opt.label,
+      dot: opt.value,
+      bg: style.bg,
+      text: style.text,
+      border: style.border
+    };
+  });
+
   return (
     <SectionCard>
       <div>
@@ -52,7 +71,7 @@ export default function StatusConfig({ statuses = [], statusColors = {}, onSave,
         </p>
       </div>
 
-      <div className="space-y-4 mt-4">
+      <div className="space-y-3 mt-3">
         {/* Add custom status form */}
         <form onSubmit={handleAddStatus} className="flex gap-2">
           <input
@@ -60,18 +79,19 @@ export default function StatusConfig({ statuses = [], statusColors = {}, onSave,
             placeholder="New custom status name..."
             value={newStatus}
             onChange={(e) => setNewStatus(e.target.value)}
-            className="flex-1 bg-black border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-700 focus:outline-none focus:border-orange-500"
+            className="flex-1 bg-black border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-zinc-700 focus:outline-none focus:border-orange-500 transition"
           />
           <button
             type="submit"
             disabled={!newStatus.trim()}
-            className="bg-zinc-800 hover:bg-zinc-700 text-white px-3 py-2 rounded-xl text-xs font-semibold disabled:opacity-50 flex items-center gap-1 transition"
+            className="bg-zinc-800 hover:bg-zinc-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50 flex items-center gap-1.5 transition"
           >
+            <Plus className="w-3.5 h-3.5 text-orange-400" />
             Add Status
           </button>
         </form>
 
-        <div className="max-h-80 overflow-y-auto pr-1 space-y-3">
+        <div className="max-h-80 overflow-y-auto pr-1 space-y-1.5 custom-scrollbar">
           {statusList.length === 0 ? (
             <div className="text-center py-6 text-zinc-500 text-xs">
               No statuses available.
@@ -79,31 +99,35 @@ export default function StatusConfig({ statuses = [], statusColors = {}, onSave,
           ) : (
             statusList.map((status) => {
               const currentColor = colors[status] || 'bg-zinc-500';
+              const style = COLOR_STYLES_MAP[currentColor] || {
+                bg: 'bg-zinc-500/20',
+                text: 'text-zinc-300',
+                border: 'border-zinc-500/30',
+                dot: currentColor
+              };
+
               return (
-                <div key={status} className="p-3 bg-black border border-zinc-800 rounded-xl flex justify-between items-center group relative">
-                  <div className="flex items-center gap-3">
-                    <div className={`w-3 h-3 rounded-full ${currentColor}`}></div>
-                    <span className="text-xs font-semibold text-zinc-300 uppercase">
-                      {status}
+                <div key={status} className="p-2 bg-black border border-zinc-800 rounded-lg flex items-center justify-between gap-2.5 group transition hover:border-zinc-700">
+                  <div className="flex items-center gap-2 truncate">
+                    <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider border flex items-center gap-1.5 ${style.bg} ${style.text} ${style.border}`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${style.dot} shrink-0`} />
+                      <span className="truncate">{status}</span>
                     </span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <select
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Select
                       value={currentColor}
                       onChange={(e) => handleColorChange(status, e.target.value)}
-                      className="bg-zinc-900 border border-zinc-700 text-xs text-white rounded-lg px-2 py-1 focus:outline-none focus:border-orange-500 cursor-pointer"
-                    >
-                      {CONFIG.COLOR_OPTIONS.map(opt => (
-                        <option key={opt.value} value={opt.value}>{opt.label}</option>
-                      ))}
-                    </select>
+                      options={colorOptions}
+                      className="min-w-[125px]"
+                    />
                     <button
                       type="button"
                       onClick={() => handleRemoveStatus(status)}
-                      className="text-zinc-600 hover:text-rose-400 text-xs px-1.5 py-1 transition"
+                      className="p-1 text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 rounded-md transition"
                       title="Remove Status"
                     >
-                      ✕
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
@@ -115,7 +139,7 @@ export default function StatusConfig({ statuses = [], statusColors = {}, onSave,
         <button
           onClick={handleSave}
           disabled={saving}
-          className="w-full bg-orange-600 hover:bg-orange-500 text-white font-bold text-xs py-2.5 rounded-xl transition shadow-lg shadow-orange-600/20 disabled:opacity-50 flex items-center justify-center gap-2 mt-4"
+          className="w-full bg-orange-600 hover:bg-orange-500 text-white font-bold text-xs py-2 rounded-lg transition shadow-md shadow-orange-600/20 disabled:opacity-50 flex items-center justify-center gap-2 mt-2"
         >
           {saving ? (
             <>

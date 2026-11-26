@@ -34,6 +34,7 @@ import TaskFormModal from '@/components/TaskFormModal';
 import LogTimeModal from '@/components/LogTimeModal';
 import EditLogModal from '@/components/EditLogModal';
 import TaskListView from '@/components/TaskListView';
+import ConfirmModal from '@/components/ConfirmModal';
 import { CONFIG } from '@/lib/config';
 import { apiClient } from '@/lib/apiClient';
 import {
@@ -169,6 +170,7 @@ export default function UserDashboard() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orgStatuses, setOrgStatuses] = useState([]);
   const [toastMessage, setToastMessage] = useState('');
+  const [confirmState, setConfirmState] = useState({ isOpen: false, type: null, targetId: null, targetEntryId: null });
 
   // Debounce search input into Redux searchQuery
   useEffect(() => {
@@ -190,9 +192,18 @@ export default function UserDashboard() {
     try {
       const user = await dispatch(checkAuth()).unwrap();
       if (user) {
+        if (user.role === 'superAdmin') {
+          router.push('/superadmin');
+          return;
+        }
+        if (user.role === 'admin') {
+          router.push(`/${user.orgId || orgId}/${user.id || userId}/analytics`);
+          return;
+        }
+
         const matchesOrg = user.orgId === orgId || (user.orgSlug && user.orgSlug === orgId);
         if (user.id !== userId || !matchesOrg) {
-          if (user.role !== 'superAdmin' && !user.orgId) {
+          if (!user.orgId) {
             alert('Your account is not linked to any organization. Please contact an administrator.');
             return;
           }
@@ -481,9 +492,8 @@ export default function UserDashboard() {
     setShowTaskModal(true);
   };
 
-  const handleDeleteTask = async (id) => {
+  const executeDeleteTask = async (id) => {
     if (!id) return;
-    if (!confirm('Are you sure you want to delete this task?')) return;
     try {
       await dispatch(deleteTask(id)).unwrap();
       triggerToast('Task deleted');
@@ -492,8 +502,7 @@ export default function UserDashboard() {
     }
   };
 
-  const handleDeleteTimeEntry = async (taskId, entryId) => {
-    if (!confirm('Are you sure you want to delete this time entry log?')) return;
+  const executeDeleteTimeEntry = async (taskId, entryId) => {
     try {
       const res = await apiClient.deleteTimeEntry(taskId, entryId);
       if (res.success) {
@@ -505,6 +514,14 @@ export default function UserDashboard() {
     } catch (err) {
       console.error(err);
     }
+  };
+
+  const handleDeleteTask = (id) => {
+    setConfirmState({ isOpen: true, type: 'task', targetId: id });
+  };
+
+  const handleDeleteTimeEntry = (taskId, entryId) => {
+    setConfirmState({ isOpen: true, type: 'timeEntry', targetId: taskId, targetEntryId: entryId });
   };
 
   const uniqueProjects = useMemo(() => {
@@ -808,8 +825,24 @@ export default function UserDashboard() {
         onDelete={handleDeleteTimeEntry}
         saving={isSubmitting}
         statuses={orgStatuses}
+        statusColors={enabledFields?.statusColors || {}}
       />
 
+      <ConfirmModal
+        isOpen={confirmState.isOpen}
+        onClose={() => setConfirmState({ isOpen: false, type: null, targetId: null, targetEntryId: null })}
+        onConfirm={() => {
+          if (confirmState.type === 'task') {
+            executeDeleteTask(confirmState.targetId);
+          } else if (confirmState.type === 'timeEntry') {
+            executeDeleteTimeEntry(confirmState.targetId, confirmState.targetEntryId);
+          }
+        }}
+        title={confirmState.type === 'task' ? 'Delete Task' : 'Delete Time Entry'}
+        message={confirmState.type === 'task' 
+          ? 'Are you sure you want to delete this task completely? This action cannot be undone.'
+          : 'Are you sure you want to delete this time entry log?'}
+      />
       {/* History Audit Log Modal */}
       <AuditLogModal
         task={activeHistoryTask}

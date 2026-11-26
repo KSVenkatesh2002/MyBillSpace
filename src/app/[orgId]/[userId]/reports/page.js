@@ -113,45 +113,45 @@ export default function ReportsPage() {
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       {/* Header */}
-      <div className="p-5 border-b border-zinc-800 bg-zinc-950/40 rounded-2xl flex items-center justify-between mb-4">
-        <div className="flex items-center gap-4">
+      <div className="p-3.5 border-b border-zinc-800 bg-zinc-950/60 rounded-xl flex items-center justify-between">
+        <div className="flex items-center gap-3">
           <Link
             href={`/${orgId}/${userId}`}
-            className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white hover:bg-zinc-800 transition"
+            className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white hover:bg-zinc-800 transition"
           >
-            <ArrowLeft className="w-5 h-5" />
+            <ArrowLeft className="w-4 h-4" />
           </Link>
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-500/20 flex items-center justify-center text-orange-400">
-              <FileText className="w-5 h-5" />
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-orange-500/10 border border-orange-500/20 flex items-center justify-center text-orange-400">
+              <FileText className="w-4 h-4" />
             </div>
             <div>
-              <h1 className="text-lg font-bold flex items-center gap-2">
+              <h1 className="text-sm font-bold flex items-center gap-2">
                 Timeline Summary Report Generator
               </h1>
-              <p className="text-xs text-zinc-400 mt-0.5">
+              <p className="text-[11px] text-zinc-400">
                 Generate and export detailed timesheet reports
               </p>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           <button
             onClick={handleCopy}
             disabled={loading || !reportText}
-            className="bg-orange-600 hover:bg-orange-500 text-white font-bold text-sm px-5 py-2.5 rounded-xl transition shadow-lg shadow-orange-600/20 flex items-center gap-2 disabled:opacity-50"
+            className="bg-orange-600 hover:bg-orange-500 text-white font-bold text-xs px-3.5 py-1.5 rounded-lg transition shadow-md shadow-orange-600/20 flex items-center gap-1.5 disabled:opacity-50"
           >
             {copied ? (
               <>
-                <Check className="w-4 h-4 text-white" />
+                <Check className="w-3.5 h-3.5 text-white" />
                 <span>Copied!</span>
               </>
             ) : (
               <>
-                <Copy className="w-4 h-4" />
+                <Copy className="w-3.5 h-3.5" />
                 <span>Copy Report</span>
               </>
             )}
@@ -160,57 +160,57 @@ export default function ReportsPage() {
       </div>
 
       {/* Main Content - 2 Column Layout */}
-      <main className="flex-1 p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
 
         {/* LEFT COLUMN: Controls */}
         <div className="lg:col-span-5 space-y-6 flex flex-col max-h-[calc(100vh-120px)] overflow-y-auto pr-2">
 
           {/* Timeline Range Controls */}
-          <section className="bg-zinc-950 border border-zinc-800 rounded-2xl shadow-sm overflow-hidden">
+          <section className="bg-zinc-950 border border-zinc-800 rounded-xl shadow-sm overflow-hidden">
             <button
               onClick={() => setActiveAccordion(activeAccordion === 'filter' ? null : 'filter')}
-              className="w-full flex items-center justify-between p-5 bg-zinc-900/40 hover:bg-zinc-900/80 transition text-xs font-bold text-zinc-400 uppercase tracking-wider"
+              className="w-full flex items-center justify-between p-3.5 bg-zinc-900/40 hover:bg-zinc-900/80 transition text-xs font-bold text-zinc-400 uppercase tracking-wider"
             >
               <div className="flex items-center gap-1.5">
-                <Calendar className="w-4 h-4 text-orange-400" /> Date & Project Filter
+                <Calendar className="w-3.5 h-3.5 text-orange-400" /> Date & Project Filter
               </div>
-              {activeAccordion === 'filter' ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              {activeAccordion === 'filter' ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             </button>
 
             {activeAccordion === 'filter' && (
-              <div className="p-5 border-t border-zinc-800/50 space-y-4">
-                <div className="grid grid-cols-2 gap-4">
+              <div className="p-3.5 border-t border-zinc-800/50 space-y-3">
+                <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5">
+                    <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1">
                       Start Date
                     </label>
                     <input
                       type="date"
                       value={startDate}
                       onChange={(e) => setStartDate(e.target.value)}
-                      className="w-full bg-[#0d0d0d] border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-orange-500 [color-scheme:dark]"
+                      className="w-full bg-[#0d0d0d] border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-orange-500 [color-scheme:dark]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5">
+                    <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1">
                       End Date
                     </label>
                     <input
                       type="date"
                       value={endDate}
                       onChange={(e) => setEndDate(e.target.value)}
-                      className="w-full bg-[#0d0d0d] border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-orange-500 [color-scheme:dark]"
+                      className="w-full bg-[#0d0d0d] border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-orange-500 [color-scheme:dark]"
                     />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5 flex items-center gap-1">
+                  <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1 flex items-center gap-1">
                     <Filter className="w-3 h-3" /> Project
                   </label>
                   <select
                     value={selectedProject}
                     onChange={(e) => setSelectedProject(e.target.value)}
-                    className="w-full bg-[#0d0d0d] border border-zinc-800 rounded-xl px-4 py-3 text-sm text-zinc-200 focus:outline-none focus:border-orange-500"
+                    className="w-full bg-[#0d0d0d] border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-200 focus:outline-none focus:border-orange-500"
                   >
                     <option value="all">All Projects</option>
                     {projectsList.map((p) => (
@@ -223,55 +223,55 @@ export default function ReportsPage() {
           </section>
 
           {/* Report Content Options */}
-          <section className="bg-zinc-950 border border-zinc-800 rounded-2xl shadow-sm overflow-hidden">
+          <section className="bg-zinc-950 border border-zinc-800 rounded-xl shadow-sm overflow-hidden">
             <button 
               onClick={() => setActiveAccordion(activeAccordion === 'toggles' ? null : 'toggles')}
-              className="w-full flex items-center justify-between p-5 bg-zinc-900/40 hover:bg-zinc-900/80 transition text-xs font-bold text-zinc-400 uppercase tracking-wider"
+              className="w-full flex items-center justify-between p-3.5 bg-zinc-900/40 hover:bg-zinc-900/80 transition text-xs font-bold text-zinc-400 uppercase tracking-wider"
             >
               <div className="flex items-center gap-1.5">
-                <Settings2 className="w-4 h-4 text-orange-400" /> Output Toggles
+                <Settings2 className="w-3.5 h-3.5 text-orange-400" /> Output Toggles
               </div>
-              {activeAccordion === 'toggles' ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              {activeAccordion === 'toggles' ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             </button>
 
             {activeAccordion === 'toggles' && (
-              <div className="p-5 border-t border-zinc-800/50 grid grid-cols-2 gap-4 text-sm">
-                <label className="flex items-center gap-2.5 text-zinc-300 cursor-pointer select-none bg-[#0d0d0d] p-3 rounded-xl border border-zinc-800">
+              <div className="p-3.5 border-t border-zinc-800/50 grid grid-cols-2 gap-2.5 text-xs">
+                <label className="flex items-center gap-2 text-zinc-300 cursor-pointer select-none bg-[#0d0d0d] p-2 rounded-lg border border-zinc-800">
                   <input
                     type="checkbox"
                     checked={includeHours}
                     onChange={(e) => setIncludeHours(e.target.checked)}
-                    className="w-4 h-4 rounded border-zinc-700 bg-black text-orange-500 focus:ring-0"
+                    className="w-3.5 h-3.5 rounded border-zinc-700 bg-black text-orange-500 focus:ring-0"
                   />
                   <span>Hours Breakdown</span>
                 </label>
 
-                <label className="flex items-center gap-2.5 text-zinc-300 cursor-pointer select-none bg-[#0d0d0d] p-3 rounded-xl border border-zinc-800">
+                <label className="flex items-center gap-2 text-zinc-300 cursor-pointer select-none bg-[#0d0d0d] p-2 rounded-lg border border-zinc-800">
                   <input
                     type="checkbox"
                     checked={includeHistory}
                     onChange={(e) => setIncludeHistory(e.target.checked)}
-                    className="w-4 h-4 rounded border-zinc-700 bg-black text-orange-500 focus:ring-0"
+                    className="w-3.5 h-3.5 rounded border-zinc-700 bg-black text-orange-500 focus:ring-0"
                   />
                   <span>Status Progression</span>
                 </label>
 
-                <label className="flex items-center gap-2.5 text-zinc-300 cursor-pointer select-none bg-[#0d0d0d] p-3 rounded-xl border border-zinc-800">
+                <label className="flex items-center gap-2 text-zinc-300 cursor-pointer select-none bg-[#0d0d0d] p-2 rounded-lg border border-zinc-800">
                   <input
                     type="checkbox"
                     checked={includeClickUp}
                     onChange={(e) => setIncludeClickUp(e.target.checked)}
-                    className="w-4 h-4 rounded border-zinc-700 bg-black text-orange-500 focus:ring-0"
+                    className="w-3.5 h-3.5 rounded border-zinc-700 bg-black text-orange-500 focus:ring-0"
                   />
                   <span>ClickUp Metadata</span>
                 </label>
 
-                <label className="flex items-center gap-2.5 text-zinc-300 cursor-pointer select-none bg-[#0d0d0d] p-3 rounded-xl border border-zinc-800">
+                <label className="flex items-center gap-2 text-zinc-300 cursor-pointer select-none bg-[#0d0d0d] p-2 rounded-lg border border-zinc-800">
                   <input
                     type="checkbox"
                     checked={includeTotals}
                     onChange={(e) => setIncludeTotals(e.target.checked)}
-                    className="w-4 h-4 rounded border-zinc-700 bg-black text-orange-500 focus:ring-0"
+                    className="w-3.5 h-3.5 rounded border-zinc-700 bg-black text-orange-500 focus:ring-0"
                   />
                   <span>Totals Summary</span>
                 </label>
@@ -280,24 +280,24 @@ export default function ReportsPage() {
           </section>
 
           {/* Task Inclusion Checklist */}
-          <section className={`bg-zinc-950 border border-zinc-800 rounded-2xl shadow-sm flex flex-col overflow-hidden ${activeAccordion === 'tasks' ? 'flex-1 min-h-[300px]' : ''}`}>
+          <section className={`bg-zinc-950 border border-zinc-800 rounded-xl shadow-sm flex flex-col overflow-hidden ${activeAccordion === 'tasks' ? 'flex-1 min-h-[300px]' : ''}`}>
             <button 
               onClick={() => setActiveAccordion(activeAccordion === 'tasks' ? null : 'tasks')}
-              className="w-full flex items-center justify-between p-5 bg-zinc-900/40 hover:bg-zinc-900/80 transition text-xs font-bold text-zinc-400 uppercase tracking-wider"
+              className="w-full flex items-center justify-between p-3.5 bg-zinc-900/40 hover:bg-zinc-900/80 transition text-xs font-bold text-zinc-400 uppercase tracking-wider"
             >
               <div className="flex items-center gap-1.5">
-                <CheckSquare className="w-4 h-4 text-orange-400" /> Filter Tasks
+                <CheckSquare className="w-3.5 h-3.5 text-orange-400" /> Filter Tasks
               </div>
-              <div className="flex items-center gap-4">
-                <span className="text-xs font-semibold px-2 py-1 bg-[#0d0d0d] rounded-lg text-zinc-300 border border-zinc-800">
+              <div className="flex items-center gap-3">
+                <span className="text-[10px] font-semibold px-2 py-0.5 bg-[#0d0d0d] rounded-lg text-zinc-300 border border-zinc-800">
                   {taskList.length - excludedTaskIds.size} / {taskList.length} Included
                 </span>
-                {activeAccordion === 'tasks' ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                {activeAccordion === 'tasks' ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
               </div>
             </button>
 
             {activeAccordion === 'tasks' && (
-              <div className="flex-1 flex flex-col p-5 border-t border-zinc-800/50 overflow-hidden">
+              <div className="flex-1 flex flex-col p-3.5 border-t border-zinc-800/50 overflow-hidden">
                 {taskList.length === 0 ? (
               <div className="flex-1 flex items-center justify-center text-sm text-zinc-500 border border-dashed border-zinc-800 rounded-xl bg-black/50">
                 No tasks available in this range

@@ -3,7 +3,11 @@
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { useSelector } from 'react-redux';
+import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/apiClient';
+import Select from '@/components/Select';
+import { getStatusColor } from '@/lib/utils/statusColors';
 import { 
   ArrowLeft, 
   Clock, 
@@ -16,7 +20,8 @@ import {
   Edit3, 
   FileText,
   User,
-  History
+  History,
+  Tag
 } from 'lucide-react';
 
 import Toast from '@/components/Toast';
@@ -29,6 +34,27 @@ export default function TaskDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [toastMessage, setToastMessage] = useState('');
+
+  // Auth role check
+  const currentUser = useSelector((state) => state.auth?.currentUser);
+  const [authRole, setAuthRole] = useState('');
+
+  useEffect(() => {
+    apiClient.checkAuth().then(a => {
+      if (a?.user?.role) setAuthRole(a.user.role);
+    }).catch(() => {});
+  }, []);
+
+  const isAdmin = currentUser?.role === 'admin' || currentUser?.role === 'superAdmin' || authRole === 'admin' || authRole === 'superAdmin';
+
+  // Org Config for statusColors
+  const reduxStatusColors = useSelector((state) => state.org?.config?.enabledFields?.statusColors || state.org?.enabledFields?.statusColors);
+  const { data: orgConfigData } = useQuery({
+    queryKey: ['orgConfig', orgId],
+    queryFn: () => apiClient.getOrganizationConfig(),
+    staleTime: 5 * 60 * 1000
+  });
+  const statusColors = orgConfigData?.organization?.enabledFields?.statusColors || reduxStatusColors || {};
 
   // Log Hours Form State
   const [entryForm, setEntryForm] = useState({
@@ -199,142 +225,167 @@ export default function TaskDetailPage() {
   if (loading) {
     return (
       <div className="flex-1 flex items-center justify-center min-h-[50vh]">
-        <div className="animate-spin w-8 h-8 border-2 border-orange-500 border-t-transparent rounded-full mb-3" />
+        <div className="animate-spin w-7 h-7 border-2 border-orange-500 border-t-transparent rounded-full mb-3" />
       </div>
     );
   }
 
   if (error || !task) {
     return (
-      <div className="max-w-4xl mx-auto py-20 px-4 text-center">
-        <p className="text-rose-400 font-bold text-lg mb-4">{error || 'Task not found'}</p>
-        <Link href={`/${orgId}/${userId}`} className="inline-flex items-center gap-2 bg-zinc-900 border border-zinc-800 text-white px-4 py-2 rounded-xl">
-          <ArrowLeft className="w-4 h-4" /> Return to Dashboard
+      <div className="max-w-3xl mx-auto py-16 px-4 text-center">
+        <p className="text-rose-400 font-bold text-sm mb-4">{error || 'Task not found'}</p>
+        <Link href={`/${orgId}/${userId}`} className="inline-flex items-center gap-2 bg-zinc-900 border border-zinc-800 text-white text-xs px-3.5 py-2 rounded-lg hover:bg-zinc-800 transition">
+          <ArrowLeft className="w-3.5 h-3.5" /> Return to Dashboard
         </Link>
       </div>
     );
   }
 
-  const activeStatuses = statuses.length > 0 ? statuses : ['inprocess', 'dev', 'ready for qa', 'qa complete', 'complete', 'need approval'];
+  const baseStatuses = statuses.length > 0 ? statuses : ['inprocess', 'dev', 'ready for dev', 'ready for code review', 'code review done', 'ready for qa', 'qa done', 'completed'];
+  const activeStatuses = (task.status && !baseStatuses.some(s => s.toLowerCase() === task.status.toLowerCase()))
+    ? [task.status, ...baseStatuses]
+    : baseStatuses;
   const hasClickup = !!task.clickupId;
   const clickupUrl = hasClickup ? (task.clickupId.startsWith('http') ? task.clickupId : `https://app.clickup.com/t/${task.clickupId}`) : '';
 
+  // Filter out duplicate 'project' key from dynamicValues
+  const filteredDynamicValues = Object.entries(task.dynamicValues || {}).filter(
+    ([key]) => key.toLowerCase() !== 'project'
+  );
+
+  const formatKeyName = (key) => {
+    return key.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').replace(/^./, str => str.toUpperCase());
+  };
+
   return (
     <>
-      <main className="max-w-7xl w-full mx-auto pb-8 space-y-6">
-        {/* Navigation back */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+      <main className="max-w-6xl w-full mx-auto pb-6 space-y-4">
+        {/* Navigation & Header Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-[#0a0a0a] border border-zinc-800/80 rounded-xl p-3 sm:p-4 shadow-sm">
+          <div className="flex items-center gap-2.5 min-w-0">
             <Link
               href={`/${orgId}/${userId}`}
-              className="p-2.5 rounded-xl bg-zinc-950 border border-zinc-800 hover:border-zinc-700 text-zinc-400 hover:text-white transition"
+              className="p-2 rounded-lg bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-zinc-400 hover:text-white transition shrink-0"
+              title="Return to Dashboard"
             >
-              <ArrowLeft className="w-5 h-5" />
+              <ArrowLeft className="w-4 h-4" />
             </Link>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-2xl font-black text-white tracking-tight">{task.name}</h1>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-base sm:text-lg font-bold text-white tracking-tight truncate">{task.name}</h1>
                 {hasClickup && (
                   <a
                     href={clickupUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-xs font-mono font-bold bg-orange-500/10 text-orange-400 hover:bg-orange-500 hover:text-black px-2.5 py-1 rounded-lg border border-orange-500/20 transition flex items-center gap-1.5"
+                    className="text-[10px] font-mono font-bold bg-orange-500/10 text-orange-400 hover:bg-orange-500 hover:text-black px-2 py-0.5 rounded border border-orange-500/20 transition flex items-center gap-1"
                   >
-                    <ExternalLink className="w-3.5 h-3.5" />
+                    <ExternalLink className="w-3 h-3" />
                     <span>ClickUp</span>
                   </a>
                 )}
               </div>
-              <p className="text-xs text-zinc-400 mt-0.5 flex items-center gap-3 font-mono">
+              <p className="text-[11px] text-zinc-400 mt-0.5 flex items-center gap-2 font-mono flex-wrap">
                 <span>Nickname: <strong className="text-zinc-200">{task.nickName || 'N/A'}</strong></span>
                 <span>•</span>
-                <span>Work Date: <strong className="text-orange-400">{new Date(task.workDate || task.createdAt).toLocaleDateString()}</strong></span>
+                <span>Work Date: <strong className="text-orange-400">{new Date(task.workDate || task.createdAt).toLocaleDateString("en-US")}</strong></span>
               </p>
             </div>
           </div>
 
-          {/* Quick Status Dropdown */}
-          <div className="flex items-center gap-3">
-            <span className="text-xs font-semibold text-zinc-400">Current Status:</span>
-            <select
+          {/* Quick Status Dropdown with Custom Per-Option Colors */}
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-[11px] font-semibold text-zinc-400">Current Status:</span>
+            <Select
               value={task.status}
               onChange={(e) => handleStatusChange(e.target.value)}
               disabled={statusLoading}
-              className="bg-zinc-950 border border-orange-500/30 rounded-xl px-4 py-2 text-xs font-bold text-orange-400 focus:outline-none focus:border-orange-500 cursor-pointer uppercase tracking-wider"
-            >
-              {activeStatuses.map((s) => (
-                <option key={s} value={s} className="bg-black text-white">
-                  {s.toUpperCase()}
-                </option>
-              ))}
-            </select>
+              options={activeStatuses.map((s) => {
+                const colorInfo = getStatusColor(s, statusColors);
+                return {
+                  value: s,
+                  label: s.toUpperCase(),
+                  dot: colorInfo.dot,
+                  bg: colorInfo.bg,
+                  text: colorInfo.text,
+                  border: colorInfo.border
+                };
+              })}
+              className="w-44 text-xs cursor-pointer font-bold uppercase"
+            />
           </div>
         </div>
 
         {/* Dynamic Metadata & Summary Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {/* Main Info Box */}
-          <div className="md:col-span-2 bg-[#0b0b0b] rounded-2xl border border-zinc-800/80 p-6 space-y-6 shadow-xl">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-orange-450 flex items-center gap-2 border-b border-zinc-800 pb-3">
-              <FileText className="w-4 h-4" />
+          <div className="md:col-span-2 bg-[#0b0b0b] rounded-xl border border-zinc-800/80 p-4 space-y-4 shadow-sm">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-orange-450 flex items-center gap-1.5 border-b border-zinc-800 pb-2.5">
+              <FileText className="w-3.5 h-3.5" />
               Task Metadata & Dynamic Fields
             </h2>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-              <div className="p-3.5 bg-black rounded-xl border border-zinc-800/80">
-                <span className="text-[10px] text-zinc-500 uppercase font-bold block mb-1">Project Workspace</span>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              {/* Project workspace unified card with direct link */}
+              <div className="p-2.5 bg-black rounded-lg border border-zinc-800/80 hover:border-orange-500/30 transition group">
+                <span className="text-[9px] text-zinc-500 uppercase font-bold block mb-1">Project</span>
                 <Link
                   href={`/${orgId}/${userId}/project/${encodeURIComponent(task.project || 'General')}`}
-                  className="text-xs font-bold text-white hover:text-orange-400 flex items-center gap-1.5"
+                  className="text-xs font-bold text-white group-hover:text-orange-400 flex items-center gap-1.5 transition truncate"
                 >
-                  <Folder className="w-3.5 h-3.5 text-orange-500" />
-                  <span>{task.project || 'General'}</span>
+                  <Folder className="w-3.5 h-3.5 text-orange-500 shrink-0" />
+                  <span className="truncate">{task.project || 'General'}</span>
                 </Link>
               </div>
 
-              <div className="p-3.5 bg-black rounded-xl border border-zinc-800/80">
-                <span className="text-[10px] text-zinc-500 uppercase font-bold block mb-1">Logged By</span>
-                <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                  <User className="w-3.5 h-3.5 text-zinc-400" />
-                  <span>{task.user || task.username || 'User'}</span>
+              {/* Logged By - Only shown to admins/superadmins */}
+              {isAdmin && (
+                <div className="p-2.5 bg-black rounded-lg border border-zinc-800/80">
+                  <span className="text-[9px] text-zinc-500 uppercase font-bold block mb-1">Logged By</span>
+                  <div className="text-xs font-bold text-white flex items-center gap-1.5 truncate">
+                    <User className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                    <span className="truncate">{task.user || task.username || 'User'}</span>
+                  </div>
                 </div>
-              </div>
+              )}
 
-              <div className="p-3.5 bg-black rounded-xl border border-zinc-800/80">
-                <span className="text-[10px] text-zinc-500 uppercase font-bold block mb-1">Created At</span>
+              <div className="p-2.5 bg-black rounded-lg border border-zinc-800/80">
+                <span className="text-[9px] text-zinc-500 uppercase font-bold block mb-1">Created At</span>
                 <div className="text-xs font-mono text-zinc-300">
                   {new Date(task.createdAt).toLocaleDateString()}
                 </div>
               </div>
 
-              {/* Dynamic Values Display */}
-              {task.dynamicValues && Object.entries(task.dynamicValues).map(([key, val]) => (
-                <div key={key} className="p-3.5 bg-black rounded-xl border border-zinc-800/80">
-                  <span className="text-[10px] text-zinc-500 uppercase font-bold block mb-1">{key}</span>
-                  <span className="text-xs font-semibold text-zinc-200">{String(val || 'N/A')}</span>
+              {/* Non-duplicate Dynamic Values Display */}
+              {filteredDynamicValues.map(([key, val]) => (
+                <div key={key} className="p-2.5 bg-black rounded-lg border border-zinc-800/80">
+                  <span className="text-[9px] text-zinc-500 uppercase font-bold block mb-1 flex items-center gap-1">
+                    <Tag className="w-2.5 h-2.5 text-zinc-600" />
+                    <span>{formatKeyName(key)}</span>
+                  </span>
+                  <span className="text-xs font-semibold text-zinc-200 block truncate">{String(val || 'N/A')}</span>
                 </div>
               ))}
             </div>
           </div>
 
           {/* Billing Summary Metrics */}
-          <div className="bg-[#0b0b0b] rounded-2xl border border-zinc-800/80 p-6 flex flex-col justify-between shadow-xl">
+          <div className="bg-[#0b0b0b] rounded-xl border border-zinc-800/80 p-4 flex flex-col justify-between shadow-sm">
             <div>
-              <h2 className="text-sm font-bold uppercase tracking-wider text-orange-450 flex items-center gap-2 border-b border-zinc-800 pb-3 mb-4">
-                <Clock className="w-4 h-4" />
+              <h2 className="text-xs font-bold uppercase tracking-wider text-orange-450 flex items-center gap-1.5 border-b border-zinc-800 pb-2.5 mb-3">
+                <Clock className="w-3.5 h-3.5" />
                 Aggregated Hours Summary
               </h2>
 
-              <div className="space-y-4">
+              <div className="space-y-2">
                 {[
-                  { label: 'Allocated', value: task.bill?.allocatedHours, color: 'text-zinc-100' },
+                  { label: 'Allocated', value: task.bill?.allocatedHours, color: 'text-zinc-200' },
                   { label: 'Billed', value: task.bill?.billedHours, color: 'text-amber-400' },
                   { label: 'Actual', value: task.bill?.actualHours, color: 'text-orange-400' }
                 ].map((item, idx) => (
-                  <div key={idx} className="flex items-center justify-between p-3 bg-black rounded-xl border border-zinc-800">
+                  <div key={idx} className="flex items-center justify-between p-2 bg-black rounded-lg border border-zinc-800/80">
                     <span className="text-xs text-zinc-400 font-medium">{item.label} Hours</span>
-                    <span className={`text-base font-bold font-mono ${item.color}`}>
+                    <span className={`text-sm font-bold font-mono ${item.color}`}>
                       {(Number(item.value) || 0).toFixed(2)} hrs
                     </span>
                   </div>
@@ -342,7 +393,7 @@ export default function TaskDetailPage() {
               </div>
             </div>
 
-            <div className="mt-4 pt-4 border-t border-zinc-800/80 text-[11px] text-zinc-500 flex justify-between">
+            <div className="mt-3 pt-2.5 border-t border-zinc-800/80 text-[10px] text-zinc-500 flex justify-between">
               <span>Total Entries:</span>
               <strong className="text-zinc-300">{(task.timeEntries || []).length} logged</strong>
             </div>
@@ -350,32 +401,32 @@ export default function TaskDetailPage() {
         </div>
 
         {/* Timesheet Section: Logged Hours & New Entry Form */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* Timesheet Entries Log */}
-          <div className="lg:col-span-2 bg-[#0b0b0b] rounded-2xl border border-zinc-800/80 p-6 shadow-xl space-y-4">
-            <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-orange-450 flex items-center gap-2">
-                <Calendar className="w-4 h-4" />
+          <div className="lg:col-span-2 bg-[#0b0b0b] rounded-xl border border-zinc-800/80 p-4 shadow-sm space-y-3">
+            <div className="flex items-center justify-between border-b border-zinc-800 pb-2.5">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-orange-450 flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5" />
                 Work Log / Timesheet Entries
               </h2>
-              <span className="text-xs text-zinc-500 font-mono">{(task.timeEntries || []).length} Entries</span>
+              <span className="text-[11px] text-zinc-500 font-mono">{(task.timeEntries || []).length} Entries</span>
             </div>
 
             {(!task.timeEntries || task.timeEntries.length === 0) ? (
-              <div className="py-12 text-center text-zinc-500 text-xs">
+              <div className="py-8 text-center text-zinc-500 text-xs">
                 No timesheet entries recorded yet. Log your first hours on the right form!
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
-                    <tr className="bg-black text-zinc-400 font-bold uppercase tracking-wider border-b border-zinc-800">
-                      <th className="py-3 px-3">Date</th>
-                      <th className="py-3 px-3 text-center">Allocated</th>
-                      <th className="py-3 px-3 text-center">Billed</th>
-                      <th className="py-3 px-3 text-center">Actual</th>
-                      <th className="py-3 px-3">Note / Summary</th>
-                      <th className="py-3 px-3 text-right">Actions</th>
+                    <tr className="bg-black text-zinc-400 font-bold uppercase tracking-wider border-b border-zinc-800 text-[10px]">
+                      <th className="py-2 px-2.5">Date</th>
+                      <th className="py-2 px-2 text-center">Allocated</th>
+                      <th className="py-2 px-2 text-center">Billed</th>
+                      <th className="py-2 px-2 text-center">Actual</th>
+                      <th className="py-2 px-2.5">Note / Summary</th>
+                      <th className="py-2 px-2.5 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-zinc-800/50">
@@ -383,7 +434,7 @@ export default function TaskDetailPage() {
                       if (editingEntryId === entry._id) {
                         return (
                           <tr key={entry._id || idx} className="bg-zinc-900/60 transition">
-                            <td className="py-3 px-3">
+                            <td className="py-2 px-2.5">
                               <input
                                 type="date"
                                 value={editingEntryForm.date}
@@ -391,31 +442,31 @@ export default function TaskDetailPage() {
                                 className="w-full bg-black border border-zinc-800 rounded px-2 py-1 text-xs text-white focus:outline-none focus:border-orange-500"
                               />
                             </td>
-                            <td className="py-3 px-3">
+                            <td className="py-2 px-2">
                               <input
                                 type="number" step="0.5"
                                 value={editingEntryForm.allocatedHours}
                                 onChange={(e) => setEditingEntryForm({ ...editingEntryForm, allocatedHours: e.target.value })}
-                                className="w-full bg-black border border-zinc-800 rounded px-2 py-1 text-xs text-white focus:outline-none text-center font-mono"
+                                className="w-full bg-black border border-zinc-800 rounded px-1.5 py-1 text-xs text-white focus:outline-none text-center font-mono"
                               />
                             </td>
-                            <td className="py-3 px-3">
+                            <td className="py-2 px-2">
                               <input
                                 type="number" step="0.5"
                                 value={editingEntryForm.billedHours}
                                 onChange={(e) => setEditingEntryForm({ ...editingEntryForm, billedHours: e.target.value })}
-                                className="w-full bg-black border border-zinc-800 rounded px-2 py-1 text-xs text-white focus:outline-none text-center font-mono"
+                                className="w-full bg-black border border-zinc-800 rounded px-1.5 py-1 text-xs text-white focus:outline-none text-center font-mono"
                               />
                             </td>
-                            <td className="py-3 px-3">
+                            <td className="py-2 px-2">
                               <input
                                 type="number" step="0.5"
                                 value={editingEntryForm.actualHours}
                                 onChange={(e) => setEditingEntryForm({ ...editingEntryForm, actualHours: e.target.value })}
-                                className="w-full bg-black border border-zinc-800 rounded px-2 py-1 text-xs text-white focus:outline-none text-center font-mono"
+                                className="w-full bg-black border border-zinc-800 rounded px-1.5 py-1 text-xs text-white focus:outline-none text-center font-mono"
                               />
                             </td>
-                            <td className="py-3 px-3">
+                            <td className="py-2 px-2.5">
                               <input
                                 type="text"
                                 value={editingEntryForm.note}
@@ -423,18 +474,18 @@ export default function TaskDetailPage() {
                                 className="w-full bg-black border border-zinc-800 rounded px-2 py-1 text-xs text-white focus:outline-none"
                               />
                             </td>
-                            <td className="py-3 px-3 text-right">
+                            <td className="py-2 px-2.5 text-right">
                               <div className="flex items-center justify-end gap-1">
                                 <button
                                   onClick={() => handleUpdateEntry(entry._id)}
-                                  className="p-1.5 rounded bg-emerald-950 hover:bg-emerald-900 text-emerald-400 transition"
+                                  className="p-1 rounded bg-emerald-950 hover:bg-emerald-900 text-emerald-400 transition"
                                   title="Save"
                                 >
-                                  <CheckCircle className="w-3.5 h-3.5" />
+                                  <CheckCircle className="w-3 h-3" />
                                 </button>
                                 <button
                                   onClick={() => setEditingEntryId(null)}
-                                  className="p-1.5 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-400 transition"
+                                  className="p-1 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-400 transition"
                                   title="Cancel"
                                 >
                                   ✕
@@ -447,30 +498,30 @@ export default function TaskDetailPage() {
                       
                       return (
                         <tr key={entry._id || idx} className="hover:bg-zinc-900/40 transition">
-                          <td className="py-3 px-3 font-mono font-semibold text-orange-400">
+                          <td className="py-2 px-2.5 font-mono font-semibold text-orange-400">
                             {new Date(entry.date).toLocaleDateString()}
                           </td>
-                          <td className="py-3 px-3 text-center font-mono text-zinc-300">{entry.allocatedHours || 0} hrs</td>
-                          <td className="py-3 px-3 text-center font-mono text-amber-400 font-bold">{entry.billedHours || 0} hrs</td>
-                          <td className="py-3 px-3 text-center font-mono text-orange-400 font-bold">{entry.actualHours || 0} hrs</td>
-                          <td className="py-3 px-3 text-zinc-300 max-w-xs truncate" title={entry.note}>
+                          <td className="py-2 px-2 text-center font-mono text-zinc-300">{entry.allocatedHours || 0} hrs</td>
+                          <td className="py-2 px-2 text-center font-mono text-amber-400 font-bold">{entry.billedHours || 0} hrs</td>
+                          <td className="py-2 px-2 text-center font-mono text-orange-400 font-bold">{entry.actualHours || 0} hrs</td>
+                          <td className="py-2 px-2.5 text-zinc-300 max-w-xs truncate" title={entry.note}>
                             {entry.note || <span className="text-zinc-600 italic">No note</span>}
                           </td>
-                          <td className="py-3 px-3 text-right">
+                          <td className="py-2 px-2.5 text-right">
                             <div className="flex items-center justify-end gap-1">
                               <button
                                 onClick={() => startEditEntry(entry)}
-                                className="p-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white transition"
+                                className="p-1 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white transition"
                                 title="Edit Entry"
                               >
-                                <Edit3 className="w-3.5 h-3.5" />
+                                <Edit3 className="w-3 h-3" />
                               </button>
                               <button
                                 onClick={() => handleDeleteTimeEntry(entry._id)}
-                                className="p-1.5 rounded-lg bg-zinc-900 hover:bg-rose-955/40 text-zinc-400 hover:text-rose-400 transition"
+                                className="p-1 rounded bg-zinc-900 hover:bg-rose-955/40 text-zinc-400 hover:text-rose-400 transition"
                                 title="Delete Entry"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <Trash2 className="w-3 h-3" />
                               </button>
                             </div>
                           </td>
@@ -484,20 +535,20 @@ export default function TaskDetailPage() {
           </div>
 
           {/* Add Hours Form */}
-          <div className="bg-[#0b0b0b] rounded-2xl border border-zinc-800/80 p-6 shadow-xl space-y-4">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-orange-450 flex items-center gap-2 border-b border-zinc-800 pb-3">
-              <PlusCircle className="w-4 h-4" />
+          <div className="bg-[#0b0b0b] rounded-xl border border-zinc-800/80 p-4 shadow-sm space-y-3">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-orange-450 flex items-center gap-1.5 border-b border-zinc-800 pb-2.5">
+              <PlusCircle className="w-3.5 h-3.5" />
               Log Work Hours
             </h2>
 
-            <form onSubmit={handleLogHours} className="space-y-4">
+            <form onSubmit={handleLogHours} className="space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-zinc-300 mb-1">Work Date *</label>
+                <label className="block text-[11px] font-semibold text-zinc-300 mb-1">Work Date *</label>
                 <input
                   type="date"
                   value={entryForm.date}
                   onChange={(e) => setEntryForm({ ...entryForm, date: e.target.value })}
-                  className="w-full bg-black border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-orange-500"
+                  className="w-full bg-black border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-orange-500"
                   required
                 />
               </div>
@@ -511,7 +562,7 @@ export default function TaskDetailPage() {
                     placeholder="0"
                     value={entryForm.allocatedHours}
                     onChange={(e) => setEntryForm({ ...entryForm, allocatedHours: e.target.value })}
-                    className="w-full bg-black border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-orange-500 font-mono"
+                    className="w-full bg-black border border-zinc-800 rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none focus:border-orange-500 font-mono"
                   />
                 </div>
                 <div>
@@ -522,7 +573,7 @@ export default function TaskDetailPage() {
                     placeholder="0"
                     value={entryForm.billedHours}
                     onChange={(e) => setEntryForm({ ...entryForm, billedHours: e.target.value })}
-                    className="w-full bg-black border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-orange-500 font-mono"
+                    className="w-full bg-black border border-zinc-800 rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none focus:border-orange-500 font-mono"
                   />
                 </div>
                 <div>
@@ -533,32 +584,32 @@ export default function TaskDetailPage() {
                     placeholder="0"
                     value={entryForm.actualHours}
                     onChange={(e) => setEntryForm({ ...entryForm, actualHours: e.target.value })}
-                    className="w-full bg-black border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-orange-500 font-mono"
+                    className="w-full bg-black border border-zinc-800 rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none focus:border-orange-500 font-mono"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-zinc-300 mb-1">Entry Note / Remarks</label>
+                <label className="block text-[11px] font-semibold text-zinc-300 mb-1">Entry Note / Remarks</label>
                 <textarea
                   rows="2"
-                  placeholder="e.g. Worked on database migration..."
+                  placeholder="e.g. Worked on feature..."
                   value={entryForm.note}
                   onChange={(e) => setEntryForm({ ...entryForm, note: e.target.value })}
-                  className="w-full bg-black border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-650 focus:outline-none focus:border-orange-500"
+                  className="w-full bg-black border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-zinc-650 focus:outline-none focus:border-orange-500"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={submittingEntry}
-                className="w-full bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white font-bold text-xs py-2.5 rounded-xl transition shadow-lg shadow-orange-600/25 flex items-center justify-center gap-2"
+                className="w-full bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white font-bold text-xs py-2 rounded-lg transition shadow-md shadow-orange-600/20 flex items-center justify-center gap-1.5"
               >
                 {submittingEntry ? (
-                  <div className="animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full" />
+                  <div className="animate-spin w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full" />
                 ) : (
                   <>
-                    <PlusCircle className="w-4 h-4" />
+                    <PlusCircle className="w-3.5 h-3.5" />
                     <span>Save Time Entry</span>
                   </>
                 )}
@@ -568,24 +619,24 @@ export default function TaskDetailPage() {
         </div>
 
         {/* Audit History Section */}
-        <div className="bg-[#0b0b0b] rounded-2xl border border-zinc-800/80 p-6 shadow-xl space-y-4">
-          <h2 className="text-sm font-bold uppercase tracking-wider text-orange-450 flex items-center gap-2 border-b border-zinc-800 pb-3">
-            <History className="w-4 h-4" />
+        <div className="bg-[#0b0b0b] rounded-xl border border-zinc-800/80 p-4 shadow-sm space-y-3">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-orange-450 flex items-center gap-1.5 border-b border-zinc-800 pb-2.5">
+            <History className="w-3.5 h-3.5" />
             Status History Log
           </h2>
 
           {(!task.statusHistory || task.statusHistory.length === 0) ? (
             <p className="text-xs text-zinc-500 italic">No history logged yet.</p>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-2">
               {task.statusHistory.map((item, idx) => (
-                <div key={idx} className="flex items-center justify-between text-xs p-3 bg-black rounded-xl border border-zinc-800">
+                <div key={idx} className="flex items-center justify-between text-xs p-2.5 bg-black rounded-lg border border-zinc-800">
                   <div className="flex items-center gap-2">
-                    <span className="font-bold text-orange-400 uppercase tracking-wider">{item.status}</span>
+                    <span className="font-bold text-orange-400 uppercase tracking-wider text-[11px]">{item.status}</span>
                     <span className="text-zinc-500">by</span>
                     <span className="text-zinc-200 font-semibold">{item.changedBy || 'User'}</span>
                   </div>
-                  <span className="text-zinc-500 font-mono">{new Date(item.timestamp).toLocaleString()}</span>
+                  <span className="text-zinc-500 font-mono text-[11px]">{new Date(item.timestamp).toLocaleString()}</span>
                 </div>
               ))}
             </div>

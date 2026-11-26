@@ -226,19 +226,11 @@ export default function TaskCards({
                             {task.name}
                           </Link>
                         </h3>
-                        <div className="text-[11px] text-zinc-500 font-mono mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                          <span>
-                            Nick:{" "}
-                            <strong className="text-zinc-300">
-                              {task.nickName || "N/A"}
-                            </strong>
-                          </span>
-                          {task.user && (
-                            <span className="text-[10px] bg-zinc-900/80 px-1.5 py-0.5 rounded text-zinc-400 border border-zinc-800/40">
-                              by {task.user}
-                            </span>
-                          )}
-                        </div>
+                        {task.nickName &&
+                          <div className="text-[11px] text-zinc-500 font-mono mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            Nick:{" "} <strong className="text-zinc-300"> {task.nickName} </strong>
+                          </div>
+                        }
                       </div>
 
                       {hasClickup && (
@@ -264,12 +256,13 @@ export default function TaskCards({
                       >
                         <Folder className="w-3.5 h-3.5 text-zinc-450 shrink-0" />
                         <span className="truncate">{task.project}</span>
+                        <ExternalLink className="w-3 h-3" />
                       </Link>
 
                       <button
                         onClick={() => handleCopyTaskDetails(task)}
                         title={`Copy details for task "${task.name}" as text`}
-                        className="opacity-0 group-hover:opacity-100 text-[10px] bg-zinc-950 hover:bg-orange-655 text-zinc-400 hover:text-white p-1.5 rounded-lg border border-zinc-800/80 transition"
+                        className="opacity-100 text-[10px] bg-zinc-950 hover:bg-orange-655 text-zinc-400 hover:text-white p-1.5 rounded-lg border border-zinc-800/80 transition"
                       >
                         <Copy className="w-3 h-3" />
                       </button>

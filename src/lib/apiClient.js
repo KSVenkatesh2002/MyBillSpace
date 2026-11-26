@@ -197,5 +197,28 @@ export const apiClient = {
       method: 'POST',
       body: JSON.stringify({ fieldDefaults: prefs })
     });
+  },
+
+  // Analytics
+  getAnalytics(params = {}) {
+    const searchParams = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') {
+        searchParams.set(k, v);
+      }
+    });
+    return fetchJSON(`/analytics?${searchParams.toString()}`);
+  },
+
+  // Super Admin Organizations
+  getSuperOrganizations() {
+    return fetchJSON('/super/organizations');
+  },
+
+  createSuperOrganization(orgData) {
+    return fetchJSON('/super/organizations', {
+      method: 'POST',
+      body: JSON.stringify(orgData),
+    });
   }
 };

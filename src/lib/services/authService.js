@@ -115,7 +115,7 @@ export const authService = {
       email: email,
       password: hashedPassword,
       role: 'admin',
-      organization: createdOrg._id,
+      organization: createdOrg.id || createdOrg._id,
       createdAt: new Date()
     };
 

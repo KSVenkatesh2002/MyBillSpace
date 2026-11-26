@@ -26,11 +26,21 @@ export async function GET(request) {
     const page = searchParams.get('page') || '1';
     const limit = searchParams.get('limit') || '15';
 
+    const userRole = dbUser.role || 'user';
+
+    // RBAC: Only admin or superAdmin can query organization-wide tasks
+    if (filters.scope === 'org' && userRole !== 'admin' && userRole !== 'superAdmin') {
+      return NextResponse.json(
+        { success: false, error: 'Forbidden: Organization-level scope requires admin access.' },
+        { status: 403 }
+      );
+    }
+
     const userCtx = {
       userId: dbUser._id?.toString() || user.userId || user.id,
       orgId: dbUser.organization?._id || dbUser.organization?.id || user.orgId,
       email: dbUser.email,
-      role: dbUser.role || user.role
+      role: userRole
     };
 
     const result = await taskService.getTasks(

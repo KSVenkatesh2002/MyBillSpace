@@ -40,7 +40,8 @@ function LoginForm() {
             requestedRedirect.startsWith(allowedPrefixUuid) ||
             (allowedPrefixSlug && requestedRedirect.startsWith(allowedPrefixSlug))
           );
-          router.push(canHonorRedirect ? requestedRedirect : allowedPrefixUuid);
+          const defaultDest = role === 'admin' ? `${allowedPrefixUuid}/analytics` : allowedPrefixUuid;
+          router.push(canHonorRedirect ? requestedRedirect : defaultDest);
         } else {
           setError('Your account is not linked to any organization.');
           setLoading(false);

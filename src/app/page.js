@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { CONFIG } from '@/lib/config';
 import { apiClient } from '@/lib/apiClient';
-import { ArrowRight, CheckCircle2, Clock, Shield, Sparkles, Zap, Layers, Cpu } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Clock, Shield, Sparkles, Zap, Layers, Cpu, Code2 } from 'lucide-react';
 
 export default function LandingPage() {
   const [currentUser, setCurrentUser] = useState(null);
@@ -150,7 +150,7 @@ export default function LandingPage() {
           <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-orange-500/50 to-transparent" />
           <img
             src="/dashboard_mockup.png"
-            alt="SaaS BillArchive Task Dashboard View"
+            alt="My Bill Space Task Management and Billing Dashboard"
             className="w-full h-auto object-cover opacity-90 transition duration-700 group-hover:scale-[1.01] group-hover:opacity-100"
           />
         </div>
@@ -224,8 +224,14 @@ export default function LandingPage() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-zinc-900 bg-zinc-950/40 py-8 text-center text-xs text-zinc-550">
-        <p>&copy; {new Date().getFullYear()} {CONFIG.SITE_NAME}. All rights reserved.</p>
+      <footer className="border-t border-zinc-900 bg-zinc-950/40 py-10 flex flex-col items-center justify-center text-center text-sm text-zinc-500 gap-4">
+        <div className="flex flex-col gap-1.5 items-center">
+          <p>Built by <a href="https://venkatesh-k-s.vercel.app/" target="_blank" rel="noopener noreferrer" className="text-zinc-300 hover:text-orange-400 font-semibold hover:underline transition">Venkatesh K S</a></p>
+          <Link href="/creator" className="text-xs text-zinc-600 hover:text-orange-400 transition flex items-center gap-1.5">
+            <Code2 className="w-3.5 h-3.5" /> Meet the Developer
+          </Link>
+        </div>
+        <p className="text-xs text-zinc-700 mt-4">&copy; {new Date().getFullYear()} {CONFIG.SITE_NAME}. All rights reserved.</p>
       </footer>
     </div>
   );

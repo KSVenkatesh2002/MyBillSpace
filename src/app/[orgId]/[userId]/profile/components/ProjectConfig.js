@@ -35,24 +35,24 @@ function SortableProjectItem({ id, project, onRemove }) {
     <div
       ref={setNodeRef}
       style={style}
-      className="p-2.5 bg-black border border-zinc-800 rounded-xl flex justify-between items-center group mb-2 z-10 relative"
+      className="p-2 bg-black border border-zinc-800 rounded-lg flex justify-between items-center group mb-1.5 z-10 relative"
     >
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2.5">
         <button
           {...attributes}
           {...listeners}
           className="text-zinc-600 hover:text-zinc-400 cursor-grab"
         >
-          <GripVertical className="w-4 h-4" />
+          <GripVertical className="w-3.5 h-3.5" />
         </button>
-        <span className="text-xs font-semibold text-zinc-300">{project}</span>
+        <span className="text-xs font-medium text-zinc-300">{project}</span>
       </div>
       <button
         type="button"
         onClick={() => onRemove(project)}
         className="text-zinc-600 hover:text-rose-400 transition"
       >
-        <X className="w-4 h-4" />
+        <X className="w-3.5 h-3.5" />
       </button>
     </div>
   );
@@ -216,12 +216,12 @@ export default function ProjectConfig({ initialDynamicFields }) {
             placeholder="New Project Name..."
             value={newProject}
             onChange={(e) => setNewProject(e.target.value)}
-            className="flex-1 bg-black border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-700 focus:outline-none focus:border-emerald-500"
+            className="flex-1 bg-black border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-zinc-700 focus:outline-none focus:border-emerald-500"
           />
           <button
             type="submit"
             disabled={!newProject.trim()}
-            className="bg-zinc-800 hover:bg-zinc-700 text-white px-3 py-2 rounded-xl text-xs font-semibold disabled:opacity-50 flex items-center gap-1 transition"
+            className="bg-zinc-800 hover:bg-zinc-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50 flex items-center gap-1 transition"
           >
             <Plus className="w-3.5 h-3.5" />
             Add
@@ -230,7 +230,7 @@ export default function ProjectConfig({ initialDynamicFields }) {
 
         <div className="space-y-1 max-h-80 overflow-y-auto pr-1">
           {projects.length === 0 ? (
-            <div className="text-center py-6 text-zinc-555 text-xs">
+            <div className="text-center py-6 text-zinc-500 text-xs">
               No projects configured.
             </div>
           ) : (
@@ -259,7 +259,7 @@ export default function ProjectConfig({ initialDynamicFields }) {
         <button
           onClick={handleSave}
           disabled={saving}
-          className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs py-2.5 rounded-xl transition shadow-lg shadow-emerald-600/20 disabled:opacity-50 flex items-center justify-center gap-2"
+          className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs py-2 rounded-lg transition shadow-md shadow-emerald-600/20 disabled:opacity-50 flex items-center justify-center gap-2"
         >
           {saving ? (
             <>

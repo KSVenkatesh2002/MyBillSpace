@@ -75,7 +75,7 @@ async function seedDatabase() {
       dynamicFields: [
         { name: 'source', label: 'Source', type: 'dropdown', options: ['dialedin', 'fluent', 'upwork', 'direct'], defaultValue: 'dialedin' },
         { name: 'typeOfWork', label: 'Type Of Work', type: 'dropdown', options: ['dev', 'qa', 'design', 'management'], defaultValue: 'dev' },
-        { name: 'project', label: 'Project', type: 'dropdown', options: ['BillArchive', 'Infrastructure', 'Marketing'], defaultValue: 'BillArchive' }
+        { name: 'project', label: 'Project', type: 'dropdown', options: ['MyBillSpace', 'Infrastructure', 'Marketing'], defaultValue: 'MyBillSpace' }
       ],
       enabledFields: {
         allocatedHours: true,
@@ -102,7 +102,7 @@ async function seedDatabase() {
       name: 'System Admin',
       role: 'admin',
       organization: org._id,
-      projects: ['BillArchive', 'Infrastructure']
+      projects: ['MyBillSpace', 'Infrastructure']
     });
     console.log('[SEED] Admin user created (username: admin / pass: admin123)');
   } else {
@@ -119,7 +119,7 @@ async function seedDatabase() {
       name: 'Jane Developer',
       role: 'user',
       organization: org._id,
-      projects: ['BillArchive']
+      projects: ['MyBillSpace']
     });
     console.log('[SEED] Employee user created (username: employee / pass: user123)');
   }
@@ -155,12 +155,12 @@ async function seedDatabase() {
         status: 'complete',
         statusHistory: [{ status: 'complete', timestamp: new Date().toISOString(), changedBy: adminUser.name }],
         bill: { allocatedHours: 12, billedHours: 10, actualHours: 9.5 },
-        project: 'BillArchive',
+        project: 'MyBillSpace',
         userId: adminUser._id,
         username: adminUser.username,
         user: adminUser.name,
         organization: org._id,
-        dynamicValues: { source: 'dialedin', typeOfWork: 'dev', project: 'BillArchive' }
+        dynamicValues: { source: 'dialedin', typeOfWork: 'dev', project: 'MyBillSpace' }
       },
       {
         name: 'Configure Dynamic Field Metadata',
@@ -168,12 +168,12 @@ async function seedDatabase() {
         status: 'dev',
         statusHistory: [{ status: 'dev', timestamp: new Date().toISOString(), changedBy: devUser.name }],
         bill: { allocatedHours: 8, billedHours: 6, actualHours: 7.0 },
-        project: 'BillArchive',
+        project: 'MyBillSpace',
         userId: devUser._id,
         username: devUser.username,
         user: devUser.name,
         organization: org._id,
-        dynamicValues: { source: 'dialedin', typeOfWork: 'dev', project: 'BillArchive' }
+        dynamicValues: { source: 'dialedin', typeOfWork: 'dev', project: 'MyBillSpace' }
       }
     ]);
     console.log('[SEED] Sample tasks seeded successfully');

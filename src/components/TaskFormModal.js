@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { Edit3, PlusCircle, Lightbulb, ChevronDown } from 'lucide-react';
 import Select from './Select';
+import { getStatusColor } from '@/lib/utils/statusColors';
 import Toggle from './Toggle';
 import Loader from './Loader';
 import { DEFAULT_ENABLED_FIELDS, fetchOrgConfig } from '@/lib/store/orgSlice';
@@ -220,8 +221,18 @@ export default function TaskFormModal({ show, onClose, onSubmit, form, onChange,
               label="Task Status"
               value={form.status || 'inprocess'}
               onChange={(e) => onChange({ ...form, status: e.target.value })}
-              options={statuses.map(s => ({ value: s || '', label: (s || '').toUpperCase() }))}
-              className="w-full bg-black border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-orange-500 appearance-none cursor-pointer hover:border-zinc-700 transition-colors"
+              options={statuses.map(s => {
+                const colorInfo = getStatusColor(s, storeEnabledFields?.statusColors);
+                return { 
+                  value: s || '', 
+                  label: (s || '').toUpperCase(),
+                  dot: colorInfo.dot,
+                  bg: colorInfo.bg,
+                  text: colorInfo.text,
+                  border: colorInfo.border
+                };
+              })}
+              className="w-full text-xs cursor-pointer font-semibold uppercase"
             />
 
             <div>
